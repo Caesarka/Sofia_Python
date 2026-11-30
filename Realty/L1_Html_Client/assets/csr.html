@@ -116,7 +116,7 @@
 
           <div class="field">
             <label for="register_password">Password</label>
-            <input type="password" id="register_password" name="password" placeholder="Password" required>
+            <input type="password" id="register_password" name="password" placeholder="At least 8 characters" required minlength="8">
           </div>
 
           <fieldset class="field">
@@ -347,7 +347,7 @@
       const email = document.getElementById('register_email').value;
       const password = document.getElementById('register_password').value.trim();
       const role = document.querySelector('input[name="role"]:checked')?.value;
-      console.log('Register attempt', { name, email, password, role });
+      console.log('Register attempt', { name, email, role }); // never log the password
 
       if (!isValidEmail(email)) {
         errorBox.textContent = 'Invalid email address';
@@ -356,6 +356,11 @@
 
       if (!name || !password) {
         errorBox.textContent = 'Name and password are required';
+        return;
+      }
+
+      if (password.length < 8) {
+        errorBox.textContent = 'Password must be at least 8 characters';
         return;
       }
 
@@ -473,7 +478,7 @@
         
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
-        console.log('Login attempt', { email, password });
+        console.log('Login attempt', { email }); // never log the password
         await fetch('/api/user/login', {
           method: 'POST',
           headers: {

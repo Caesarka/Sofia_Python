@@ -1,4 +1,4 @@
-from L2_Api_Controllers.schemas.user_model import UserAuth, UserCreate
+from L2_Api_Controllers.schemas.user_model import NewPassword, UserAuth, UserCreate, UserUpdate
 from L4_Data_Access import db_sql
 
 
@@ -7,6 +7,8 @@ class UserService:
         self.DBSession = DBSession
     
     def register_user(self, user_data: dict) -> None:
+        # Validate the plain password before hashing (raises pydantic ValidationError -> 422).
+        NewPassword.model_validate({"password": user_data.get('password')})
         user_data['password'] = UserAuth.hash_password(user_data['password'])
         user_create = UserCreate.model_validate(user_data)
         
@@ -24,6 +26,10 @@ class UserService:
     
     def update_user(self, user_update: UserAuth, user_id: int) -> None:
         db_sql.update_user_orm(self.DBSession, user_update, user_id)
+
+    def update_password_hash(self, user_id: int, password_hash: str) -> None:
+        """Store an already hashed password (used to upgrade old hashes at login)."""
+        db_sql.update_user_orm(self.DBSession, UserUpdate(password=password_hash), user_id)
 
     def get_all_users(self) -> list[UserAuth]:
         db_sql.get_all_users_orm(self.DBSession)

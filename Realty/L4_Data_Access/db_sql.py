@@ -225,7 +225,8 @@ def delete_realty(realty_id: int):
 # user
 
 def register_user_orm(session: Session, user_data: dict):
-    print(f"Registering user with data: {user_data}")
+    # Log only non-secret fields: never print the password or its hash.
+    print(f"Registering user: {user_data.get('email')} ({user_data.get('role')})")
     try:
         new_user = UserORM(**user_data)
         session.add(new_user)
@@ -270,7 +271,8 @@ def delete_user_orm(session: Session, user_id: int):
     return result.rowcount == 1
 
 def register_user_sql(user: UserAuth):
-    print(f"Registering user with data: {user}")
+    # Log only non-secret fields: at this point user.password is still plain text.
+    print(f"Registering user: {user.email} ({user.role})")
     db = get_db()
     pw_hash = UserAuth.hash_password(user.password)
     user.password = pw_hash

@@ -101,11 +101,19 @@ class Login(Resource):
 
         print("Login attempt for:", user_request.email)
 
-        user = UserService(DBSession).get_user_by_email(user_request.email)
-        if not user or user.password != UserAuth.hash_password(user_request.password):
+        user_service = UserService(DBSession)
+        user = user_service.get_user_by_email(user_request.email)
+        is_valid, upgraded_hash = (False, None)
+        if user:
+            is_valid, upgraded_hash = UserAuth.verify_password(user_request.password, user.password)
+        if not is_valid:
             if request.is_json:
                 return make_response({"message": "Invalid credentials"}, 401)
             return redirect('/ssr/login?error=invalid')
+
+        if upgraded_hash:
+            # Old unsalted SHA-256 hash: replace it now that we know the password.
+            user_service.update_password_hash(user.id, upgraded_hash)
 
 
         access_token = create_access_token({

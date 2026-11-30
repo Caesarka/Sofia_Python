@@ -1,7 +1,14 @@
 from pydantic import BaseModel, ConfigDict, Field, EmailStr
 from datetime import datetime
-import hashlib
+from passlib.context import CryptContext
 #from enum import Enum
+
+# New passwords: PBKDF2-SHA256 (random salt per password, deliberately slow).
+# Old accounts still have unsalted SHA-256 hex hashes ("hex_sha256"): they are
+# accepted at login and replaced with a PBKDF2 hash right after a successful login.
+pwd_context = CryptContext(schemes=["pbkdf2_sha256", "hex_sha256"], deprecated=["hex_sha256"])
+
+MIN_PASSWORD_LENGTH = 8
 
 
 #class UserRole(str, Enum):
@@ -30,8 +37,26 @@ class UserAuth(BaseModel):
 
     
     @staticmethod
-    def hash_password(password):
-        return hashlib.sha256(password.encode()).hexdigest()
+    def hash_password(password: str) -> str:
+        return pwd_context.hash(password)
+
+    @staticmethod
+    def verify_password(password: str, stored_hash: str) -> tuple[bool, str | None]:
+        """Check a password against a stored hash.
+
+        Returns (is_valid, new_hash). new_hash is set when the stored hash uses an
+        outdated scheme and should be replaced; otherwise it is None.
+        """
+        try:
+            return pwd_context.verify_and_update(password, stored_hash)
+        except (ValueError, TypeError):
+            # Empty or unrecognised hash in the database: treat as a failed login.
+            return False, None
+
+
+class NewPassword(BaseModel):
+    """Rules for a password chosen by the user (registration or change)."""
+    password: str = Field(min_length=MIN_PASSWORD_LENGTH)
 
 
 class UserPublic(BaseModel):
@@ -52,7 +77,7 @@ class UserUpdate(BaseModel):
 
     name: str | None = None
     email: str | None = None
-    password: str | None = None
+    password: str | None = Field(default=None, min_length=MIN_PASSWORD_LENGTH)
 
 
 class UserCreate(BaseModel):
