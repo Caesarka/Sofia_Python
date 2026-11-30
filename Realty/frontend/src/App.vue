@@ -12,6 +12,8 @@
         <router-link class="nav-link" :to="{ name: 'realty_list' }">Size filter</router-link>
         <router-link class="nav-link" :to="{ name: 'first' }">Playground 1</router-link>
         <router-link class="nav-link" :to="{ name: 'second' }">Playground 2</router-link>
+        <!-- Plain link, not router-link: leaves the Vue app for the Flask landing page -->
+        <a class="nav-link" href="/">All versions</a>
       </nav>
     </div>
   </header>
