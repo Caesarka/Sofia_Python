@@ -1,14 +1,44 @@
 ﻿<!doctype html>
-<html>
-  <body>
-      <h1 class="mb-4">Realty Listings (SSR/CSR)</h1>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Realty · Demo</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/"><span class="brand-mark">R</span> Realty</a>
+    </div>
+  </header>
 
-      <div class="mb-3">
-        <a href="ssr" class="button" target="_self">Flask/Jinja (Server Side Rendering)</a><br/>
-        <a href="csr" class="button" target="_self">Vanilla.js (Client Side Rendering)</a><br/>
-        <a href="vue" class="button" target="_self">Vue.js</a><br/>
-      </div>
+  <main class="container">
+    <section class="hero">
+      <h1>One backend, three front ends</h1>
+      <p class="muted">A demo real estate platform. Pick how you want to explore it: the data and the REST API are the same.</p>
+    </section>
 
-  </body>
-  
+    <section class="choice-cards">
+      <a class="choice-card" href="/ssr">
+        <span class="choice-icon">🏛️</span>
+        <h3>Flask + Jinja</h3>
+        <p class="muted">Server-side rendering. Every page is built on the server.</p>
+        <span class="choice-link">Open SSR →</span>
+      </a>
+      <a class="choice-card" href="/csr/realties">
+        <span class="choice-icon">⚡</span>
+        <h3>Vanilla JavaScript</h3>
+        <p class="muted">Client-side rendering with a small hand-written router and fetch.</p>
+        <span class="choice-link">Open CSR →</span>
+      </a>
+      <a class="choice-card" href="/vue">
+        <span class="choice-icon">🟢</span>
+        <h3>Vue 3 + Vite</h3>
+        <p class="muted">Single-page app with components, Vue Router and Pinia.</p>
+        <span class="choice-link">Open Vue →</span>
+      </a>
+    </section>
+  </main>
+</body>
 </html>

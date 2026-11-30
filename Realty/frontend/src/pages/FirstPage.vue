@@ -1,19 +1,23 @@
 
 <template>
-  <p>
-    There is {{ example }} example variable.
-    There is {{ example1 }} example variable.
-  </p>
-  <p>
-    Sum {{ sum }}
-  </p>
-  <button @click="clickBtn">click</button>
-  <button @click="clickBtnEx">ex1</button>
-  <button @click="getResult">result</button>
-  <div>
-    <input v-model="example"/>
-    <input v-model="example1" />
-    
+  <div class="panel panel-form stack">
+    <h1>Playground: reactivity</h1>
+    <p>
+      There is {{ example }} example variable.
+      There is {{ example1 }} example variable.
+    </p>
+    <p>
+      Sum {{ sum }}
+    </p>
+    <div class="form-actions">
+      <button class="btn btn-outline" @click="clickBtn">click</button>
+      <button class="btn btn-outline" @click="clickBtnEx">ex1</button>
+      <button class="btn btn-primary" @click="getResult">result</button>
+    </div>
+    <div class="form-row">
+      <input class="input" v-model="example"/>
+      <input class="input" v-model="example1" />
+    </div>
   </div>
 </template>
 

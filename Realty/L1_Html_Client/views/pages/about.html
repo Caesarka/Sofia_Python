@@ -2,5 +2,16 @@
 {% block title %}About{% endblock %}
 
 {% block content %}
-    <p>This is the About page.</p>
+<div class="panel panel-form stack">
+    <h1>About Realty</h1>
+    <p class="muted">
+        Realty is a demo real estate platform for buyers, realtors and admins. Buyers browse and save homes,
+        realtors publish and manage their listings.
+    </p>
+    <p class="muted">
+        One Flask backend serves three front ends: this Jinja server-rendered version,
+        a <a href="/csr/realties">vanilla JavaScript</a> single-page app and a <a href="/vue">Vue 3</a> app.
+        They all talk to the same REST API.
+    </p>
+</div>
 {% endblock %}
