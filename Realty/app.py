@@ -50,10 +50,17 @@ def ssr_realties():
     finally:
         DBSession.close()
 
+# Error codes the login API puts into the redirect URL -> text shown on the page.
+LOGIN_ERRORS = {
+    "invalid": "Incorrect email or password. Please try again.",
+    "missing": "Please enter your email and password.",
+}
+
 @app.route('/ssr/login')
 @jwt_required(optional=True)
 def ssr_login():
-    return render_template('pages/login.html', user=request.user)
+    error = LOGIN_ERRORS.get(request.args.get("error"))
+    return render_template('pages/login.html', user=request.user, error=error)
 
 @app.route('/ssr/register')
 @jwt_required(optional=True)
