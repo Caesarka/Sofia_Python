@@ -1,15 +1,23 @@
 {% extends "layout.html" %}
 
-{% block title %}Realty SSR{% endblock %}
+{% block title %}Listings{% endblock %}
 
 {% block content %}
-
-<h1 class="mb-4">Real Estate Listings</h1>
-
-<div class="row g-4">
-    {% for realty in realties %}
-        {% include "components/card.html" %}
-    {% endfor %}
+<div class="page-head">
+    <div>
+        <h1>Find your next home</h1>
+        <p class="muted">{{ realties|length }} {{ "property" if realties|length == 1 else "properties" }} available right now.</p>
+    </div>
+    {% if request.user and request.user.role in ["realtor", "admin"] %}
+    <a href="/ssr/realty/create" class="btn btn-primary">+ Add listing</a>
+    {% endif %}
 </div>
 
+<div class="listing-grid">
+    {% for realty in realties %}
+        {% include "components/card.html" %}
+    {% else %}
+        <div class="empty-state">No listings yet. Check back soon.</div>
+    {% endfor %}
+</div>
 {% endblock %}

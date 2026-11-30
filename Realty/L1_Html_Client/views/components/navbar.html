@@ -1,49 +1,27 @@
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+<header class="site-header">
   <div class="container">
+    <a class="brand" href="/ssr">
+      <span class="brand-mark">R</span>
+      Realty
+      <span class="brand-tag">SSR</span>
+    </a>
 
-    <a class="navbar-brand" href="/ssr">Realty</a>
+    <nav class="nav nav-main">
+      <a class="nav-link{% if request.path.startswith('/ssr/realties') %} active{% endif %}" href="/ssr/realties">Listings</a>
+      <a class="nav-link{% if request.path.startswith('/ssr/about') %} active{% endif %}" href="/ssr/about">About</a>
+    </nav>
 
-    <button class="navbar-toggler" type="button"
-            data-bs-toggle="collapse"
-            data-bs-target="#navbarNav">
-
-      <span class="navbar-toggler-icon"></span>
-
-    </button>
-
-    <div class="collapse navbar-collapse" id="navbarNav">
-
-      <ul class="navbar-nav me-auto">
-        <li class="nav-item">
-          <a class="nav-link" href="/ssr/realties">Realties</a>
-        </li>
-        <li class="nav-item">
-          <a class="nav-link" href="/ssr/about">About</a>
-        </li>
-      </ul>
-      <div class="navbar-nav align-center ">
-        {% if request.user %}
-          <div class="nav-item text-light d-flex align-items-center">
-            Hello, {{ request.user.user_name }}
-          </div>
-
-          <a class="nav-item nav-link" href="/ssr/profile">Profile</a>
-
-          <form action="/ssr/logout" method="post" class="nav-item d-flex align-items-center m-0">
-            <button type="submit" class="nav-link btn btn-link p-0 border-0 text-decoration-none">
-              Logout
-            </button>
-          </form>
-        {% else %}
-          <li class="nav-item">
-            <a class="nav-link" href="/ssr/login">Login</a>
-          </li>
-          
-          <li class="nav-item">
-            <a class="nav-link" href="/ssr/register">Register</a>
-          </li>
-        {% endif %}
-      </div>
-    </div>
+    <nav class="nav">
+      {% if request.user %}
+        <span class="nav-greeting">Hello, {{ request.user.user_name }}</span>
+        <a class="nav-link{% if request.path.startswith('/ssr/profile') %} active{% endif %}" href="/ssr/profile">Profile</a>
+        <form action="/ssr/logout" method="post">
+          <button type="submit" class="nav-link">Log out</button>
+        </form>
+      {% else %}
+        <a class="nav-link{% if request.path.startswith('/ssr/login') %} active{% endif %}" href="/ssr/login">Log in</a>
+        <a class="btn btn-primary btn-sm" href="/ssr/register">Sign up</a>
+      {% endif %}
+    </nav>
   </div>
-</nav>
+</header>

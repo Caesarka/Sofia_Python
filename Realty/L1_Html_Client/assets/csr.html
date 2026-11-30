@@ -1,211 +1,192 @@
-﻿<html>
+﻿<!doctype html>
+<html lang="en">
 <head>
-  <link rel="stylesheet" href="/assets/css/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Realty · Vanilla JS</title>
+  <link rel="stylesheet" href="/assets/css/theme.css">
   <style>
-    body {
-      /* Center the form on the page */
-      text-align: center;
-    }
-
     .page {
       display: none;
-    }
-
-    form {
-      display: inline-block;
-      /* Form outline */
-      padding: 1em;
-      border: 1px solid #cccccc;
-      border-radius: 1em;
-    }
-
-    input[type="text"],
-    input[type="email"],
-    input[type="password"],
-    textarea {
-      /* To make sure that all text fields have the same font settings
-        By default, text areas have a monospace font */
-      font: 1em sans-serif;
-      /* Uniform text field size */
-      width: 300px;
-      box-sizing: border-box;
-      /* Match form field borders */
-      border: 1px solid #999999;
-    }
-
-
-    input:focus,
-    textarea:focus {
-      /* Set the outline width and style */
-      outline-style: solid;
-      /* To give a little highlight on active elements */
-      outline-color: black;
-    }
-
-    textarea {
-      /* Align multiline text fields with their labels */
-      vertical-align: top;
-      /* Provide space to type some text */
-      height: 5em;
-    }
-
-    .button {
-      /* Align buttons with the text fields */
-      padding-left: 90px; /* same size as the label elements */
-    }
-
-    button {
-      /* This extra margin represent roughly the same space as the space
-        between the labels and their text fields */
-      margin-left: 0.5em;
-    }
-
-
-    .radio {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-
-    fieldset {
-      border: none;
-      padding: 0;
     }
   </style>
 </head>
 <body>
-  <h1>Realty Listings</h1>
-  <div>
-    <a href="/" data-nav>Back to root</a>
-  </div>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="/" data-nav>
+        <span class="brand-mark">R</span>
+        Realty
+        <span class="brand-tag">Vanilla JS</span>
+      </a>
+      <!-- Links are rendered by renderNavbar() -->
+      <nav id='nav' class="nav nav-main"></nav>
+    </div>
+  </header>
 
-  <div id='nav'>
-    <!--
-    <a href="/realties" class="nav-link">Realties</a>
-    <a href="/profile" id="nav_profile" class="nav-link">Profile</a>
-    <a href="/about" class="nav-link">About</a>
-    <a href="/login" class="nav-link">Login</a>
-    <a href="/register" class="nav-link">Register</a>
-    <a href="/logout" class="nav-link" data-action="logout">Logout</a>-->
-  </div>
-
-  <div id='pages'>
+  <main class="page-main">
+  <div id='pages' class="container">
     <div id='page_realties' class='page'>
-      <div id="cards-container" class="cards-container"></div>
+      <div class="page-head">
+        <div>
+          <h1>Find your next home</h1>
+          <p class="muted">Listings loaded in the browser with fetch().</p>
+        </div>
+      </div>
+      <div id="cards-container" class="listing-grid"></div>
     </div>
+
     <div id='page_profile' class='page'>
-      <div>
-        <h3>User Profile</h3>
-        <p><strong>Name:</strong> <span id="profile_name"></span></p>
-        <p><strong>Email:</strong> <span id="profile_email"></span></p>
-        <p><strong>Role:</strong> <span id="profile_role"></span></p>
-        <p><strong>Status:</strong> <span id="profile_status"></span></p>
-        <p><strong>Created At:</strong> <span id="profile_created_at"></span></p>
-      </div>
+      <section class="panel">
+        <div class="profile-head">
+          <div class="avatar" id="profile_avatar">?</div>
+          <div>
+            <h1 id="profile_name"></h1>
+            <span class="badge" id="profile_role"></span>
+          </div>
+        </div>
+        <dl class="details">
+          <div><dt>Email</dt><dd id="profile_email"></dd></div>
+          <div><dt>Status</dt><dd id="profile_status"></dd></div>
+          <div><dt>Member since</dt><dd id="profile_created_at"></dd></div>
+        </dl>
+      </section>
+
       <!-- Realtor-only section -->
-      <div id="realtor_section" style="display:none; margin-top:20px;">
-        <h4>My listings</h4>
-        <div id="realtor_listings_container" class="cards-container"></div>
-        <button id="add_listing">Add New Listing</button>
-      </div>
-
+      <section id="realtor_section" class="section" style="display:none;">
+        <div class="page-head">
+          <div>
+            <h2>My listings</h2>
+            <p class="muted">Manage your properties in one place.</p>
+          </div>
+          <button id="add_listing" class="btn btn-primary">+ Add listing</button>
+        </div>
+        <div id="realtor_listings_container" class="listing-grid"></div>
+      </section>
     </div>
-     
+
     <div id='page_about' class='page'>
+      <div class="panel panel-form stack">
+        <h1>About this version</h1>
+        <p class="muted">
+          This front end is a single HTML page. A small hand-written router swaps pages with
+          history.pushState(), and every piece of data comes from the REST API with fetch().
+        </p>
+        <p class="muted">
+          Compare it with the <a href="/ssr" data-nav>server-rendered</a> and <a href="/vue" data-nav>Vue</a> versions.
+        </p>
+      </div>
     </div>
-    <div id='page_login' class='page'>
-      <div>
-        <form action="/login" method="post">
-          <h3>Login Form</h3>
 
-          <p>
-            <label for="email">Email:</label>
-            <input type="email" id="email" name="email" placeholder="Email" value="realtor@real">
-          </p>
-          <p>
-            <label for="password">Password:</label>
+    <div id='page_login' class='page'>
+      <div class="panel panel-narrow">
+        <h1>Welcome back</h1>
+        <p class="muted">Log in to manage your listings.</p>
+        <form class="form" action="/login" method="post">
+          <div class="field">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" placeholder="name@example.com" value="realtor@real">
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
             <input type="password" id="password" name="password" placeholder="Password" value="realtor@real">
-          </p>
-          <button type="submit" id="login_submit">Login</button>
+          </div>
+          <button type="submit" id="login_submit" class="btn btn-primary btn-lg btn-block">Log in</button>
         </form>
+        <p class="form-footer">No account yet? <a href="/csr/register">Sign up</a></p>
       </div>
     </div>
 
     <div id='page_register' class='page'>
-      <div>
-        <form id="register-form">
-          <h3>Register Form</h3>
-          <div id="register_error" style="color:red; margin-bottom:10px;"></div>
+      <div class="panel panel-narrow">
+        <h1>Create an account</h1>
+        <p class="muted">Browse homes, or publish your own listings.</p>
+        <form id="register-form" class="form">
+          <div id="register_error" class="alert"></div>
 
-          <div class="form-group">
-            <label for="register_name">Name:</label>
-            <input type="text" id="register_name" name="name" placeholder="Name" required>
+          <div class="field">
+            <label for="register_name">Name</label>
+            <input type="text" id="register_name" name="name" placeholder="Your name" required>
           </div>
 
-          <div class="form-group">
-            <label for="register_email">Email:</label>
-            <input type="email" id="register_email" name="email" placeholder="Email" required>
+          <div class="field">
+            <label for="register_email">Email</label>
+            <input type="email" id="register_email" name="email" placeholder="name@example.com" required>
           </div>
-        
-          <div class="form-group">
-            <label for="register_password">Password:</label>
+
+          <div class="field">
+            <label for="register_password">Password</label>
             <input type="password" id="register_password" name="password" placeholder="Password" required>
           </div>
 
-          <fieldset class="form-group">
-            <legend>Select your account type</legend>
-          
-            <label class="radio">
-              <input type="radio" id="role_buyer" name="role" value="buyer" required>
-              Buyer
-            </label>
-
-            <label class="radio">
-              <input type="radio" id="role_realtor" name="role" value="realtor">
-              Realtor
-            </label>
+          <fieldset class="field">
+            <legend>I am a</legend>
+            <div class="choice-group">
+              <label class="choice">
+                <input type="radio" id="role_buyer" name="role" value="buyer" required>
+                Buyer
+              </label>
+              <label class="choice">
+                <input type="radio" id="role_realtor" name="role" value="realtor">
+                Realtor
+              </label>
+            </div>
           </fieldset>
 
-          <button type="submit" id="register_submit">Register</button>
+          <button type="submit" id="register_submit" class="btn btn-primary btn-lg btn-block">Create account</button>
         </form>
+        <p class="form-footer">Already registered? <a href="/csr/login">Log in</a></p>
       </div>
     </div>
 
-    <div id='page_logout'>
-      <button id="logout">Logout</button>
+    <div id='page_logout' class='page'>
+      <div class="panel panel-narrow">
+        <h1>Log out</h1>
+        <p class="muted">You can log back in at any time.</p>
+        <div class="form-actions" style="margin-top: 20px;">
+          <button id="logout" class="btn btn-primary">Log out</button>
+          <a href="/csr/realties" class="btn btn-outline">Back to listings</a>
+        </div>
+      </div>
     </div>
 
   <div id="add_modal_overlay" class="modal-overlay" style="display:none;">
     <div class="modal">
-      <h3>Create New Listing</h3>
-
-      <input type="text" id="modal_title" placeholder="Title">
-      <input type="number" id="modal_price" placeholder="Price">
-      <input type="text" id="modal_city" placeholder="City">
-      <input type="text" id="modal_address" placeholder="Address">
-
-      <div style="margin-top:15px;">
-        <button id="modal_create_btn">Create</button>
-        <button id="modal_cancel_btn">Cancel</button>
+      <h2>New listing</h2>
+      <div class="form">
+        <div class="field"><label for="modal_title">Title</label><input type="text" id="modal_title" placeholder="Modern apartment with river view"></div>
+        <div class="form-row">
+          <div class="field"><label for="modal_price">Price</label><input type="number" id="modal_price" placeholder="250000"></div>
+          <div class="field"><label for="modal_city">City</label><input type="text" id="modal_city" placeholder="Toronto"></div>
+        </div>
+        <div class="field"><label for="modal_address">Address</label><input type="text" id="modal_address" placeholder="15 Park Avenue"></div>
+        <div class="form-actions">
+          <button id="modal_create_btn" class="btn btn-primary">Create</button>
+          <button id="modal_cancel_btn" class="btn btn-outline">Cancel</button>
+        </div>
       </div>
     </div>
   </div>
 
   <div id="edit_modal_overlay" class="modal-overlay" style="display:none;">
     <div class="modal">
-      <h3>Edit Listing</h3>
-
-      <input type="text" id="edit_modal_title" placeholder="Title">
-      <input type="number" id="edit_modal_price" placeholder="Price">
-      <input type="text" id="edit_modal_city" placeholder="City">
-      <input type="text" id="edit_modal_address" placeholder="Address">
-
-      <div style="margin-top:15px;">
-        <button id="edit_modal_save_btn">Save</button>
-        <button id="edit_modal_cancel_btn">Cancel</button>
+      <h2>Edit listing</h2>
+      <div class="form">
+        <div class="field"><label for="edit_modal_title">Title</label><input type="text" id="edit_modal_title"></div>
+        <div class="form-row">
+          <div class="field"><label for="edit_modal_price">Price</label><input type="number" id="edit_modal_price"></div>
+          <div class="field"><label for="edit_modal_city">City</label><input type="text" id="edit_modal_city"></div>
+        </div>
+        <div class="field"><label for="edit_modal_address">Address</label><input type="text" id="edit_modal_address"></div>
+        <div class="form-actions">
+          <button id="edit_modal_save_btn" class="btn btn-primary">Save</button>
+          <button id="edit_modal_cancel_btn" class="btn btn-outline">Cancel</button>
+        </div>
       </div>
     </div>
   </div>
+  </div>
+  </main>
 
   <script>
     const appState = {
@@ -227,6 +208,33 @@
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
     }
 
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, ch => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    const priceFormat = new Intl.NumberFormat('en-CA', {
+      style: 'currency', currency: 'CAD', maximumFractionDigits: 0
+    });
+
+    // One card template for both the public list and "My listings".
+    function listingCardHtml(item, actionsHtml = '') {
+      const image = item.image || '/assets/default.jpg';
+      return `
+        <div class="listing-media">
+          <img src="${escapeHtml(image)}" alt="${escapeHtml(item.title)}"
+               onerror="this.onerror=null;this.src='/assets/default.jpg'">
+          <span class="listing-badge">${escapeHtml(item.city)}</span>
+        </div>
+        <div class="listing-body" data-id="${item.id}">
+          <div class="listing-price">${priceFormat.format(Number(item.price) || 0)}</div>
+          <div class="listing-title">${escapeHtml(item.title)}</div>
+          <div class="listing-meta">${escapeHtml(item.address)}, ${escapeHtml(item.city)}</div>
+          ${actionsHtml}
+        </div>`;
+    }
+
     function render(url) {
       console.log('!! render', url)
       console.log('!! window.location', window.location)
@@ -236,7 +244,10 @@
       });
 
       try {
-        let path = (url ?? window.location.pathname).replace(/^\/+/, '').toLowerCase();
+        let path = (url ?? window.location.pathname).replace(/^\/+/, '').replace(/\/+$/, '').toLowerCase();
+        if (path === 'csr') {
+          path = 'csr/realties'; // default page
+        }
         if (path.startsWith('csr/')) {
           path = path.substring(4);
         } else {
@@ -272,11 +283,12 @@
 
         const data = await response.json();
         console.log('Profile data', data);
+        document.getElementById('profile_avatar').textContent = (data.name || '?').charAt(0).toUpperCase();
         document.getElementById('profile_name').textContent = data.name;
         document.getElementById('profile_email').textContent = data.email;
         document.getElementById('profile_role').textContent = data.role;
         document.getElementById('profile_status').textContent = data.status;
-        document.getElementById('profile_created_at').textContent = new Date(data.created_at).toLocaleDateString();
+        document.getElementById('profile_created_at').textContent = String(data.reg_date ?? '').slice(0, 10);
 
         if (data.role === "realtor") {
           document.getElementById("realtor_section").style.display = 'block';
@@ -308,27 +320,18 @@
       const realties = await response.json();
 
       if (realties.length === 0) {
-        container.textContent = 'No listings yet';
+        container.innerHTML = '<div class="empty-state">You do not have any listings yet.</div>';
         return;
       }
 
       realties.forEach(realty => {
-        const card = document.createElement('div');
-        card.className = 'card';
-        card.innerHTML = `
-        <div class="card-body" data-id="${realty.id}">
-          <img src="${realty.image ?? '/assets/default.jpg'}" alt="${realty.title}">
-          <div class="card-title">${realty.title}</div>
-          <div class="card-price">${realty.price}</div>
-          <div class="card-city">${realty.city}</div>
-          <div class="card-action">
-            <button class="edit-btn" data-id="${realty.id}">Edit</button>
-            <button class="delete-btn" data-id="${realty.id}">Delete</button>
-          </div>
-        </div>
-
-
-        `;
+        const card = document.createElement('article');
+        card.className = 'listing-card';
+        card.innerHTML = listingCardHtml(realty, `
+          <div class="listing-actions">
+            <button class="edit-btn btn btn-outline btn-sm" data-id="${realty.id}">Edit</button>
+            <button class="delete-btn btn btn-danger btn-sm" data-id="${realty.id}">Delete</button>
+          </div>`);
         container.appendChild(card);
       });
       } catch(e) {
@@ -411,23 +414,29 @@
       render(url);
     }
 
-    function renderNavbar() {
+    async function renderNavbar() {
       const navbar = document.getElementById('nav');
-      if (getIsAuthenicated()) {
+      if (await getIsAuthenicated()) {
         navbar.innerHTML = `
-          <a href="/csr/realties" class="nav-link">Realties</a>
-          <a href="/csr/profile" id="nav_profile" class="nav-link">Profile</a>
+          <a href="/csr/realties" class="nav-link">Listings</a>
           <a href="/csr/about" class="nav-link">About</a>
-          <a href="/csr/logout" class="nav-link">Logout</a>
+          <span style="flex:1"></span>
+          <a href="/csr/profile" id="nav_profile" class="nav-link">Profile</a>
+          <a href="/csr/logout" class="nav-link">Log out</a>
         `;
       } else {
         navbar.innerHTML = `
-          <a href="/csr/realties" class="nav-link">Realties</a>
+          <a href="/csr/realties" class="nav-link">Listings</a>
           <a href="/csr/about" class="nav-link">About</a>
-          <a href="/csr/login" class="nav-link">Login</a>
-          <a href="/csr/register" class="nav-link">Register</a>
+          <span style="flex:1"></span>
+          <a href="/csr/login" class="nav-link">Log in</a>
+          <a href="/csr/register" class="btn btn-primary btn-sm">Sign up</a>
         `;
       }
+      // Highlight the current page.
+      navbar.querySelectorAll('a').forEach(a => {
+        a.classList.toggle('active', a.pathname === window.location.pathname);
+      });
     };
 
 
@@ -496,17 +505,13 @@
           const container = document.getElementById("cards-container");
           container.innerHTML = '';
           console.log(data);
+          if (data.length === 0) {
+            container.innerHTML = '<div class="empty-state">No listings yet. Check back soon.</div>';
+          }
           data.forEach(item=>{
-            const card = document.createElement('div');
-            card.className = 'card';
-            card.innerHTML = `
-            <div class="card-body" data-id="${item.id}">
-              <img src="${item.image ?? '/assets/default.jpg'}" alt="${item.title}">
-              <div class="card-title">${item.title}</div>
-              <div class="card-price">${item.price}</div>
-              <div class="card-city">${item.city}</div>
-            </div>
-            `;
+            const card = document.createElement('article');
+            card.className = 'listing-card';
+            card.innerHTML = listingCardHtml(item);
             container.appendChild(card);
           });
         });
@@ -564,36 +569,73 @@
       document.getElementById('add_modal_overlay').style.display = 'none';
     });
 
-    document.addEventListener('click', async () => {
+    document.getElementById('edit_modal_save_btn').addEventListener('click', async () => {
+      const overlay = document.getElementById('edit_modal_overlay');
+      const id = overlay.dataset.realtyId;
+
+      const title = document.getElementById('edit_modal_title').value.trim();
+      const price = parseFloat(document.getElementById('edit_modal_price').value);
+      const city = document.getElementById('edit_modal_city').value.trim();
+      const address = document.getElementById('edit_modal_address').value.trim();
+
+      if (!title || isNaN(price) || !city || !address) {
+        alert('Please fill in all fields correctly');
+        return;
+      }
+
+      try {
+        // PATCH updates only the sent fields (PUT replaces the whole listing, see realty_controller.py).
+        const response = await fetch(`/api/realty/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ title, price, city, address })
+        });
+
+        if (!response.ok) {
+          alert('Failed to save listing');
+          return;
+        }
+
+        overlay.style.display = 'none';
+        loadRealties();
+      } catch(e) {
+        console.error('!! edit listing error', e);
+        alert('Error editing listing');
+      }
+    });
+
+    document.getElementById('edit_modal_cancel_btn').addEventListener('click', () => {
+      document.getElementById('edit_modal_overlay').style.display = 'none';
+    });
+
+    document.addEventListener('click', async (event) => {
       const editBtn = event.target.closest('.edit-btn');
       const deleteBtn = event.target.closest('.delete-btn');
 
       if (editBtn) {
         const id = editBtn.dataset.id;
-        const title = document.getElementById('modal_title').value.trim();
-        const price = parseFloat(document.getElementById('modal_price').value);
-        const city = document.getElementById('modal_city').value.trim();
-        const address = document.getElementById('modal_address').value.trim();
-        try {
-          const response = await fetch('/api/realty/' + id, {
-            method: 'PUT',
-            headers: {
-              'Content-Type': 'application/json'
-            },
-            credentials: 'include',
-            body: JSON.stringify({
-              title,
-              price,
-              city,
-              address
-            })
-          })
+
+        const response = await fetch(`/api/realty/${id}`, {
+          credentials: 'include'
+        });
+        if (!response.ok) {
+          alert('Failed to load listing');
+          return;
         }
-        catch(e) {
-          console.error('!! edit listing error', e);
-          alert('Error editing listing');
-        }
+        const realty = await response.json();
+
+        document.getElementById('edit_modal_title').value = realty.title;
+        document.getElementById('edit_modal_price').value = realty.price;
+        document.getElementById('edit_modal_city').value = realty.city;
+        document.getElementById('edit_modal_address').value = realty.address;
+
+        document.getElementById('edit_modal_overlay').dataset.realtyId = id;
+
+        document.getElementById('edit_modal_overlay').style.display = 'flex';
+        // Saving happens in the Save button handler below.
       }
+
 
       if (deleteBtn) {
         const id = deleteBtn.dataset.id;
@@ -617,6 +659,7 @@
         }
       }
     });
+
   </script>
 </body>
 

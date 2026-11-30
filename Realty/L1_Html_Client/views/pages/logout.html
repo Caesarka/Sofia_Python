@@ -1,6 +1,13 @@
 {% extends "layout.html" %}
-{% block title %}Logout{% endblock %}
+{% block title %}Logged out{% endblock %}
 
 {% block content %}
-    <p>You have been logged out.</p>
+<div class="panel panel-narrow">
+    <h1>You have been logged out</h1>
+    <p class="muted">See you soon.</p>
+    <div class="form-actions" style="margin-top: 20px;">
+        <a href="/ssr/realties" class="btn btn-primary">Browse listings</a>
+        <a href="/ssr/login" class="btn btn-outline">Log in again</a>
+    </div>
+</div>
 {% endblock %}

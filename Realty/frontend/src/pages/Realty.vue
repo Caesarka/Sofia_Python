@@ -1,11 +1,27 @@
 
 
+
 <template>
-  <h2>Realty Page</h2>
-  <p v-show="loading">Loading...</p>
-  <template v-for="item in realty" :key="item.id">
-    <SCard :title="item.title" :base-price="item.price" />
-  </template>
+  <div class="page-head">
+    <div>
+      <h1>Find your next home</h1>
+      <p class="muted">Listings rendered with Vue components.</p>
+    </div>
+  </div>
+
+  <p v-if="!isLoaded" class="muted">Loading...</p>
+  <div v-else class="listing-grid">
+    <SCard
+      v-for="item in realty"
+      :key="item.id"
+      :title="item.title"
+      :base-price="item.price"
+      :city="item.city"
+      :address="item.address"
+      :image="item.image"
+    />
+    <div v-if="realty.length === 0" class="empty-state">No listings yet. Check back soon.</div>
+  </div>
 </template>
 
 <script setup>
@@ -25,7 +41,7 @@ async function getRealtyData () {
     realty.value = await response.json();
   } catch (e) {
     console.error(e);
-  } 
+  }
 
   isLoaded.value = true;
 }

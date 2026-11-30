@@ -1,4 +1,6 @@
 <template>
+  <div class="panel stack">
+  <h1>Playground: lists</h1>
   <p>Hello</p>
   <ul>
     <li v-for="(color, index) in a" :key="index">
@@ -6,7 +8,8 @@
     </li>
   </ul>
 
-  <div 
+  <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+  <div
     v-for='color in b'
     :style="{
       width: '100px',
@@ -15,10 +18,15 @@
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
+      borderRadius: '12px',
+      color: '#fff',
+      fontWeight: 600,
     }"
     :key='color.name'
   >
     {{ color.name }}
+  </div>
+  </div>
   </div>
 </template>
 
