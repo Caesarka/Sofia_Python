@@ -32,9 +32,20 @@ class UserAuth(BaseModel):
     @staticmethod
     def hash_password(password):
         return hashlib.sha256(password.encode()).hexdigest()
-    
 
-    
+
+class UserPublic(BaseModel):
+    """What the API is allowed to return about a user: everything except the password hash."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int | None = None
+    name: str
+    email: str
+    reg_date: str
+    role: str
+    status: str = 'active'
+
+
 
 class UserUpdate(BaseModel):
     model_config = ConfigDict(from_attributes=True)

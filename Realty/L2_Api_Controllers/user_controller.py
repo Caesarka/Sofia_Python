@@ -4,7 +4,7 @@ from flask import jsonify, redirect, request, make_response
 from L4_Data_Access import db_sql
 from L4_Data_Access.orm.session import get_session
 from L3_Business_Logic.user_service import UserService
-from L2_Api_Controllers.schemas.user_model import UserAuth, UserCreate, UserLogin, UserUpdate
+from L2_Api_Controllers.schemas.user_model import UserAuth, UserCreate, UserLogin, UserPublic, UserUpdate
 from L2_Api_Controllers.user_api_model import ns_user, user_model, auth_model, update_model
 from .auth.utils import create_access_token
 from .auth.jwt_utils import jwt_required
@@ -30,6 +30,8 @@ class Register(Resource):
                 except ValidationError as e:
                     return {"message": "Invalid input", "errors": e.errors()}, 422
 
+                # Never send the password hash back to the client.
+                user_create.pop("password", None)
                 return user_create, 201
         
             except Exception as e:
@@ -88,14 +90,22 @@ class Login(Resource):
             data = request.json
         else:
             data = request.form.to_dict()
-       
-        user_request = UserLogin.model_validate(data)
+
+        try:
+            user_request = UserLogin.model_validate(data)
+        except ValidationError as e:
+            if request.is_json:
+                return make_response({"message": "Invalid input", "errors": e.errors()}, 422)
+            # HTML form (SSR): go back to the login page instead of showing raw JSON
+            return redirect('/ssr/login?error=missing')
 
         print("Login attempt for:", user_request.email)
-        
+
         user = UserService(DBSession).get_user_by_email(user_request.email)
         if not user or user.password != UserAuth.hash_password(user_request.password):
-            return make_response({"message": "Invalid credentials"}, 401)
+            if request.is_json:
+                return make_response({"message": "Invalid credentials"}, 401)
+            return redirect('/ssr/login?error=invalid')
 
 
         access_token = create_access_token({
@@ -141,8 +151,7 @@ class UserDetail(Resource):
         user = UserService(DBSession).get_user_by_id(user_id)
         if not user:
             return {"error": f"User with id={user_id} not found"}, 404
-        user_auth = UserAuth.model_validate(user)
-        return user_auth.model_dump(), 200
+        return UserPublic.model_validate(user).model_dump(), 200
 
     @jwt_required()
     @ns_user.doc(responses={200: "No content"})
@@ -199,8 +208,7 @@ class UserProfile(Resource):
         user = UserService(DBSession).get_user_by_id(user_id)
         if not user:
             return {"error": f"User with id={user_id} not found"}, 404
-        user_auth = UserAuth.model_validate(user)
-        return user_auth.model_dump(), 200
+        return UserPublic.model_validate(user).model_dump(), 200
 
     @jwt_required()
     @ns_user.expect(update_model)
