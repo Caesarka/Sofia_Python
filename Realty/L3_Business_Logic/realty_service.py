@@ -1,7 +1,32 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from L2_Api_Controllers.schemas.realty_model import RealtyPatch, Realty
 import L4_Data_Access.db_sql as db_sql
 from L4_Data_Access.models.realty_model_orm import RealtyORM
+from L3_Business_Logic import listing_status as ls
+
+
+class StatusChangeError(ValueError):
+    """The requested status change is not allowed from the current status."""
+
+
+def decorate(realty):
+    """Attach the calculated status info that the API and the pages show.
+
+    These are plain Python attributes (not database columns), so marshalling and
+    Jinja templates can read them like any other field.
+    """
+    if realty is None:
+        return None
+    effective = ls.effective_status(realty.status, realty.published_at)
+    realty.effective_status = effective
+    realty.status_label = ls.LABELS[effective]
+    realty.actions = ls.owner_actions(effective)
+    realty.expires_at = ls.expires_at(realty.status, realty.published_at)
+    return realty
+
+
+def decorate_all(realties):
+    return [decorate(r) for r in realties]
 
 
 class RealtyService:
@@ -12,12 +37,42 @@ class RealtyService:
         orm_model = db_sql.create_realty_orm(self.DBSession, realty_data)
         return orm_model
     
-    def publish_realty(self, realty_id: int) -> None:
-        realty = db_sql.get_realty(self.DBSession, realty_id, filter = 'AND is_deleted = 0')
+    def _get_existing(self, realty_id: int) -> RealtyORM:
+        realty = db_sql.get_realty_orm(self.DBSession, realty_id)
+        if realty is None or realty.is_deleted:
+            raise KeyError(f"Realty with id={realty_id} not found")
+        return realty
 
-        now = datetime.now().isoformat(timespec='seconds')
-        patch_data = RealtyPatch(status=1, published_at=now)
-        db_sql.patch_realty(self.DBSession, patch_data, realty_id)
+    def publish_realty(self, realty_id: int) -> None:
+        """Admin moderation: make a pending / withdrawn / expired listing active for 90 days."""
+        realty = decorate(self._get_existing(realty_id))
+        if realty.effective_status not in ls.ADMIN_PUBLISH_FROM:
+            raise StatusChangeError(f"Cannot publish a listing that is {realty.status_label.lower()}")
+        patch_data = RealtyPatch(status='active', published_at=ls.now_utc_naive())
+        db_sql.patch_realty_orm(self.DBSession, patch_data, realty_id)
+
+    def unpublish_realty(self, realty_id: int) -> None:
+        """Admin moderation: take a published listing off the site (becomes withdrawn)."""
+        realty = decorate(self._get_existing(realty_id))
+        if realty.effective_status not in ls.PUBLIC_STATUSES:
+            raise StatusChangeError("Only published listings can be unpublished")
+        db_sql.patch_realty_orm(self.DBSession, RealtyPatch(status='withdrawn'), realty_id)
+
+    def change_status(self, realty_id: int, target: str, user: dict) -> None:
+        """Status change by the listing owner (realtor) or an admin, e.g. active -> on_hold."""
+        realty = decorate(self._get_existing(realty_id))
+        is_admin = user.get("role") == "admin"
+        if not is_admin and realty.user_id != user.get("user_id"):
+            raise PermissionError("You can only change the status of your own listings")
+        if target not in realty.actions:
+            raise StatusChangeError(
+                f"Cannot change status from '{realty.effective_status}' to '{target}'"
+            )
+        db_sql.patch_realty_orm(self.DBSession, RealtyPatch(status=ls.stored_status(target)), realty_id)
+
+    def get_all_realties_for_admin(self, status: str | None = None) -> list[RealtyORM]:
+        """status is an effective status name (pending, active, ..., expired) or None for all."""
+        return decorate_all(db_sql.get_all_realties_admin_orm(self.DBSession, status, ls.expiry_cutoff()))
 
     #def get_realties(self, role: str):
     #    
@@ -32,15 +87,16 @@ class RealtyService:
 
     def get_realty(self, realty_id: int):
         realty = db_sql.get_realty_orm(self.DBSession, realty_id)
-        return realty
+        return decorate(realty)
 
     def get_active_realty(self, user_id: int, realty_id: int):
         realty = db_sql.get_active_realty_orm(self.DBSession, user_id, realty_id)
         return realty
     
     def get_all_active_realties(self):
-        realties = db_sql.get_all_active_realties_orm(self.DBSession)
-        return realties
+        """Public list: active (not expired), on hold and sold listings."""
+        realties = db_sql.get_public_realties_orm(self.DBSession, ls.expiry_cutoff())
+        return decorate_all(realties)
 
     def get_my_realties(self, user_id: int, status: str | None = None, is_deleted: bool | None = None):
         filters = [RealtyORM.user_id == user_id]
@@ -51,10 +107,10 @@ class RealtyService:
             filters.append(RealtyORM.is_deleted == is_deleted)
 
         realties = db_sql.get_my_active_realties_orm(self.DBSession, user_id, filters)
-        return realties
-    
+        return decorate_all(realties)
+
     def get_saved_realties(self, user_id: int) -> list[RealtyORM]:
-        return db_sql.get_saved_realties_orm(self.DBSession, user_id)
+        return decorate_all(db_sql.get_saved_realties_orm(self.DBSession, user_id))
     
     def follow_realty(self, user_id: int, realty_id: int):
         realty = db_sql.get_realty_orm(self.DBSession, realty_id)

@@ -2,7 +2,7 @@
 from flask_restx import Resource
 from flask import request
 from L4_Data_Access.orm.session import get_session
-from L3_Business_Logic.realty_service import RealtyService
+from L3_Business_Logic.realty_service import RealtyService, StatusChangeError
 from L2_Api_Controllers.schemas.realty_model import Realty, RealtyPatch
 from L2_Api_Controllers.realty_api_model import ns_realty, realty_model
 from .auth.jwt_utils import jwt_required
@@ -146,12 +146,39 @@ class RealtyPublish(Resource):
     @jwt_required()
     @role_required(['admin'])
     def patch(self, realty_id):
+        # Same action as PATCH /api/admin/realties/<id>/publish (kept for existing clients).
         DBsession = get_session()
         try:
             RealtyService(DBsession).publish_realty(realty_id)
-        except Exception:
-            raise
-            #ns_realty.abort(404, f"Realty with id={realty_id} not found")
+            return {"message": "Published"}, 200
+        except KeyError:
+            ns_realty.abort(404, f"Realty with id={realty_id} not found")
+        except StatusChangeError as e:
+            ns_realty.abort(409, str(e))
+        finally:
+            DBsession.close()
+
+
+@ns_realty.route("/<int:realty_id>/status")
+class RealtyStatus(Resource):
+    @jwt_required()
+    @role_required(['realtor', 'admin'])
+    @ns_realty.doc(description='Body: {"status": "on_hold" | "sold" | "withdrawn" | "active" | "pending"}. '
+                               '"pending" relists a withdrawn or expired listing for moderation.')
+    def patch(self, realty_id):
+        target = (request.json or {}).get("status")
+        DBsession = get_session()
+        try:
+            RealtyService(DBsession).change_status(realty_id, target, request.user)
+            return {"message": "Status updated"}, 200
+        except KeyError:
+            return {"message": f"Realty with id={realty_id} not found"}, 404
+        except PermissionError as e:
+            return {"message": str(e)}, 403
+        except StatusChangeError as e:
+            return {"message": str(e)}, 409
+        finally:
+            DBsession.close()
 
 
 @ns_realty.route("/my")

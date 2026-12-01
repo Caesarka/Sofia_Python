@@ -10,7 +10,7 @@ from .models.realty_model_orm import RealtyORM
 from L5_Database.database_schema import SQL_SCHEMA
 from L2_Api_Controllers.schemas.realty_model import Realty, RealtyPatch
 from L2_Api_Controllers.schemas.user_model import UserAuth, UserUpdate
-from sqlalchemy import delete, select, insert
+from sqlalchemy import delete, select, insert, case, or_
 from sqlalchemy.orm import Session
 
 
@@ -261,6 +261,53 @@ def get_all_users_orm(session: Session) -> list[UserAuth]:
     result = session.execute(select(UserORM))
     users = result.scalars().all()
     return users
+
+def set_user_status_orm(session: Session, user_id: int, status: str) -> None:
+    result = session.execute(update(UserORM).where(UserORM.id == user_id).values(status=status))
+    session.commit()
+    if result.rowcount == 0:
+        raise KeyError(f"User with id={user_id} not found")
+
+def _not_expired(cutoff):
+    """SQL condition: an active listing published before `cutoff` counts as expired."""
+    return or_(
+        RealtyORM.status != 'active',
+        RealtyORM.published_at.is_(None),
+        RealtyORM.published_at >= cutoff,
+    )
+
+
+def get_all_realties_admin_orm(session: Session, status: str | None, cutoff) -> list[RealtyORM]:
+    """All listings that are not deleted, newest first.
+
+    `status` is an effective status: pending, active, on_hold, sold, withdrawn, expired
+    (or None for all). 'pending' is stored as 'inactive'; 'expired' is calculated.
+    """
+    stmt = select(RealtyORM).where(RealtyORM.is_deleted == False)  # noqa: E712 (SQL expression)
+    if status == 'pending':
+        stmt = stmt.where(RealtyORM.status == 'inactive')
+    elif status == 'expired':
+        stmt = stmt.where(RealtyORM.status == 'active', RealtyORM.published_at < cutoff)
+    elif status == 'active':
+        stmt = stmt.where(RealtyORM.status == 'active', _not_expired(cutoff))
+    elif status:
+        stmt = stmt.where(RealtyORM.status == status)
+    return session.execute(stmt.order_by(RealtyORM.id.desc())).scalars().all()
+
+
+def get_public_realties_orm(session: Session, cutoff) -> list[RealtyORM]:
+    """What buyers see: active (not expired) first, then on hold, then sold."""
+    order = case((RealtyORM.status == 'active', 0), (RealtyORM.status == 'on_hold', 1), else_=2)
+    stmt = (
+        select(RealtyORM)
+        .where(
+            RealtyORM.is_deleted == False,  # noqa: E712 (SQL expression)
+            RealtyORM.status.in_(('active', 'on_hold', 'sold')),
+            _not_expired(cutoff),
+        )
+        .order_by(order, RealtyORM.id.desc())
+    )
+    return session.execute(stmt).scalars().all()
 
 def delete_user_orm(session: Session, user_id: int):
     try:

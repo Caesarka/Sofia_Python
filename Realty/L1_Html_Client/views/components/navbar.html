@@ -15,6 +15,9 @@
     <nav class="nav">
       {% if request.user %}
         <span class="nav-greeting">Hello, {{ request.user.user_name }}</span>
+        {% if request.user.role == 'admin' %}
+        <a class="nav-link{% if request.path.startswith('/ssr/admin') %} active{% endif %}" href="/ssr/admin">Admin</a>
+        {% endif %}
         <a class="nav-link{% if request.path.startswith('/ssr/profile') %} active{% endif %}" href="/ssr/profile">Profile</a>
         <form action="/ssr/logout" method="post">
           <button type="submit" class="nav-link">Log out</button>

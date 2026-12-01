@@ -7,6 +7,9 @@ from L2_Api_Controllers.realty_api_model import ns_realty
 from L2_Api_Controllers.schemas.realty_model import RealtyPatch
 from L2_Api_Controllers.user_api_model import ns_user
 from L2_Api_Controllers import user_controller, realty_controller
+from L2_Api_Controllers.admin_controller import ns_admin
+from L3_Business_Logic.admin_service import AdminService
+from L3_Business_Logic import listing_status
 
 from L3_Business_Logic.user_service import UserService
 
@@ -19,6 +22,8 @@ init_db_if_needed_v2()
 app = Flask(__name__, template_folder='L1_Html_Client/views', static_folder='L1_Html_Client/assets', static_url_path='/assets')
 app.secret_key = "supersecret"
 app.teardown_appcontext(close_request_sessions)
+# Button texts for listing status actions, available in every Jinja template.
+app.jinja_env.globals["ACTION_LABELS"] = listing_status.ACTION_LABELS
 
 @app.route('/')
 def index():
@@ -55,6 +60,7 @@ def ssr_realties():
 LOGIN_ERRORS = {
     "invalid": "Incorrect email or password. Please try again.",
     "missing": "Please enter your email and password.",
+    "blocked": "This account is blocked. Please contact the administrator.",
 }
 
 @app.route('/ssr/login')
@@ -120,6 +126,100 @@ def ssr_logout():
     response = make_response(redirect('/ssr'))
     response.set_cookie("access_token", "", expires=0, httponly=True, samesite="Strict")
     return response
+
+# ---- Admin panel (SSR) ----
+
+def _admin_redirect():
+    """None if the current user is an admin, otherwise where to send them."""
+    if not request.user:
+        return redirect('/ssr/login')
+    if request.user.get("role") != "admin":
+        return redirect('/ssr/realties')
+    return None
+
+@app.route('/ssr/admin')
+@jwt_required(optional=True)
+def ssr_admin():
+    not_allowed = _admin_redirect()
+    if not_allowed:
+        return not_allowed
+
+    tab = request.args.get("tab", "listings")
+    status = request.args.get("status", "pending")
+    query = request.args.get("q", "").strip()
+    DBSession = get_session()
+    try:
+        service = AdminService(DBSession)
+        pending_count = service.count_pending()
+        listings = service.list_realties(status or None) if tab == "listings" else []
+        users = service.list_users(query) if tab == "users" else []
+        return render_template(
+            'pages/admin.html',
+            tab=tab, status=status, query=query,
+            listings=listings, users=users, pending_count=pending_count,
+            error=request.args.get("error"),
+        )
+    except ValueError:
+        return redirect('/ssr/admin')
+    finally:
+        DBSession.close()
+
+@app.route('/ssr/admin/realty/<int:id>/<action>', methods=['POST'])
+@jwt_required(optional=True)
+def ssr_admin_moderate(id, action):
+    not_allowed = _admin_redirect()
+    if not_allowed:
+        return not_allowed
+    back = request.referrer or '/ssr/admin'
+    DBSession = get_session()
+    try:
+        AdminService(DBSession).apply_action(id, action, request.user)
+        return redirect(back)
+    except KeyError:
+        return redirect('/ssr/admin?error=Listing+not+found')
+    except ValueError as e:  # includes StatusChangeError
+        return redirect(f'/ssr/admin?error={e}')
+    finally:
+        DBSession.close()
+
+@app.route('/ssr/realty/<int:id>/status', methods=['POST'])
+@jwt_required()
+def ssr_change_realty_status(id):
+    """Realtor (owner) or admin changes a listing status from the profile page."""
+    if not request.user:
+        return redirect('/ssr/login')
+    DBSession = get_session()
+    try:
+        realty_controller.RealtyService(DBSession).change_status(id, request.form.get("status"), request.user)
+        return redirect(request.referrer or '/ssr/profile')
+    except KeyError:
+        return "Listing not found", 404
+    except PermissionError as e:
+        return str(e), 403
+    except ValueError as e:  # StatusChangeError
+        return str(e), 409
+    finally:
+        DBSession.close()
+
+@app.route('/ssr/admin/user/<int:id>/<action>', methods=['POST'])
+@jwt_required(optional=True)
+def ssr_admin_user(id, action):
+    not_allowed = _admin_redirect()
+    if not_allowed:
+        return not_allowed
+    if action not in ("block", "unblock"):
+        return {"message": "Unknown action"}, 400
+    back = request.referrer or '/ssr/admin?tab=users'
+    DBSession = get_session()
+    try:
+        AdminService(DBSession).set_user_blocked(request.user["user_id"], id, action == "block")
+        return redirect(back)
+    except ValueError as e:
+        return redirect(f'/ssr/admin?tab=users&error={e}')
+    except KeyError:
+        return redirect('/ssr/admin?tab=users&error=User+not+found')
+    finally:
+        DBSession.close()
 
 @app.route('/ssr/realty/create', methods=['GET', 'POST'])
 @jwt_required()
@@ -243,6 +343,7 @@ def ssr_unfollow_realty(id):
 api = Api(app, title="My API", doc="/doc/")
 api.add_namespace(ns_realty, path='/api/realty')
 api.add_namespace(ns_user, path='/api/user')
+api.add_namespace(ns_admin, path='/api/admin')
 
 
 #@app.before_request

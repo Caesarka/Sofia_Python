@@ -1,0 +1,126 @@
+{% extends "layout.html" %}
+{% block title %}Admin{% endblock %}
+
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>Admin panel</h1>
+        <p class="muted">Review new listings before they go public and manage user accounts.</p>
+    </div>
+</div>
+
+{% if error %}
+<div class="alert" role="alert" style="margin-bottom: 16px;">{{ error }}</div>
+{% endif %}
+
+<nav class="tabs">
+    <a class="tab{% if tab == 'listings' %} active{% endif %}" href="/ssr/admin?tab=listings">
+        Listings <span class="count">{{ pending_count }} pending</span>
+    </a>
+    <a class="tab{% if tab == 'users' %} active{% endif %}" href="/ssr/admin?tab=users">Users</a>
+</nav>
+
+{% if tab == 'listings' %}
+<div class="toolbar">
+    <div class="chips">
+        {% for value, label in [('pending', 'Pending review'), ('active', 'Active'), ('on_hold', 'On hold'), ('sold', 'Sold'), ('withdrawn', 'Withdrawn'), ('expired', 'Expired'), ('', 'All')] %}
+        <a class="chip{% if status == value %} active{% endif %}" href="/ssr/admin?tab=listings&status={{ value }}">{{ label }}</a>
+        {% endfor %}
+    </div>
+    <span class="muted">{{ listings|length }} shown</span>
+</div>
+
+<div class="table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr><th></th><th>Listing</th><th>Price</th><th>Realtor</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for item in listings %}
+            <tr>
+                <td><img class="thumb" src="{{ item.image or '/assets/default.jpg' }}" alt=""
+                         onerror="this.onerror=null;this.src='/assets/default.jpg'"></td>
+                <td>
+                    <div class="cell-main">{{ item.title }}</div>
+                    <div class="cell-sub">{{ item.address }}, {{ item.city }}</div>
+                </td>
+                <td>{{ "${:,.0f}".format(item.price|float) }}</td>
+                <td>
+                    <div>{{ item.owner.name if item.owner else '—' }}</div>
+                    <div class="cell-sub">{{ item.owner.email if item.owner else '' }}</div>
+                </td>
+                <td>
+                    <span class="badge status-{{ item.status }}">{{ item.status_label }}</span>
+                    {% if item.expires_at %}
+                    <div class="cell-sub">until {{ item.expires_at[:10] }}</div>
+                    {% endif %}
+                </td>
+                <td class="actions">
+                    {% for a in item.actions %}
+                    <form method="post" action="/ssr/admin/realty/{{ item.id }}/{{ a.action }}">
+                        <button type="submit" class="btn {{ 'btn-primary' if a.action == 'publish' else 'btn-outline' }} btn-sm">{{ a.label }}</button>
+                    </form>
+                    {% endfor %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="muted" style="text-align: center; padding: 32px;">Nothing here.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{% else %}
+<div class="toolbar">
+    <form method="get" action="/ssr/admin">
+        <input type="hidden" name="tab" value="users">
+        <input class="input" type="search" name="q" value="{{ query }}" placeholder="Search by name or email" style="min-width: 260px;">
+        <button class="btn btn-outline" type="submit">Search</button>
+    </form>
+    <span class="muted">{{ users|length }} users</span>
+</div>
+
+<div class="table-wrap">
+    <table class="data-table">
+        <thead>
+            <tr><th>User</th><th>Role</th><th>Status</th><th>Registered</th><th></th></tr>
+        </thead>
+        <tbody>
+            {% for user in users %}
+            <tr>
+                <td>
+                    <div class="cell-main">{{ user.name }}</div>
+                    <div class="cell-sub">{{ user.email }}</div>
+                </td>
+                <td><span class="badge badge-muted">{{ user.role }}</span></td>
+                <td>
+                    {% if user.status == 'active' %}
+                    <span class="badge badge-success">Active</span>
+                    {% else %}
+                    <span class="badge badge-danger">Blocked</span>
+                    {% endif %}
+                </td>
+                <td>{{ (user.reg_date|string)[:10] }}</td>
+                <td class="actions">
+                    {% if user.id == request.user.user_id %}
+                    <span class="cell-sub">You</span>
+                    {% elif user.status == 'active' %}
+                    <form method="post" action="/ssr/admin/user/{{ user.id }}/block"
+                          onsubmit="return confirm('Block {{ user.email }}? They will not be able to log in.')">
+                        <button type="submit" class="btn btn-danger btn-sm">Block</button>
+                    </form>
+                    {% else %}
+                    <form method="post" action="/ssr/admin/user/{{ user.id }}/unblock">
+                        <button type="submit" class="btn btn-outline btn-sm">Unblock</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="muted" style="text-align: center; padding: 32px;">No users found.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

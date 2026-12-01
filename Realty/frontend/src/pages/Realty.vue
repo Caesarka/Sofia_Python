@@ -19,6 +19,8 @@
       :city="item.city"
       :address="item.address"
       :image="item.image"
+      :status="item.effective_status"
+      :status-label="item.status_label"
     />
     <div v-if="realty.length === 0" class="empty-state">No listings yet. Check back soon.</div>
   </div>

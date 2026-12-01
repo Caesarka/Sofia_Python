@@ -1,8 +1,12 @@
-<article class="listing-card">
+{% set status = realty.effective_status or 'active' %}
+<article class="listing-card{% if status == 'sold' %} is-sold{% endif %}">
     <div class="listing-media">
         <img src="{{ realty.image or '/assets/default.jpg' }}" alt="{{ realty.title }}"
              onerror="this.onerror=null;this.src='/assets/default.jpg'">
         <span class="listing-badge">{{ realty.city }}</span>
+        {% if status != 'active' %}
+        <span class="listing-status status-{{ status }}">{{ realty.status_label }}</span>
+        {% endif %}
     </div>
     <div class="listing-body">
         <div class="listing-price">{{ "${:,.0f}".format(realty.price|float) }}</div>
@@ -10,8 +14,17 @@
         <div class="listing-meta">{{ realty.address }}, {{ realty.city }}</div>
 
         {% if request.user and (request.user.role == "admin" or (request.user.role == "realtor" and request.user.user_id == realty.user_id)) %}
+        {% if realty.expires_at %}
+        <div class="listing-expiry">Active until {{ realty.expires_at.strftime('%Y-%m-%d') }}</div>
+        {% endif %}
         <div class="listing-actions">
             <a href="/ssr/realty/{{ realty.id }}/edit" class="btn btn-outline btn-sm">Edit</a>
+            {% for action in realty.actions or [] %}
+            <form action="/ssr/realty/{{ realty.id }}/status" method="post">
+                <input type="hidden" name="status" value="{{ action }}">
+                <button type="submit" class="btn btn-outline btn-sm">{{ ACTION_LABELS[action] }}</button>
+            </form>
+            {% endfor %}
             <form action="/ssr/realty/{{ realty.id }}/delete" method="post" onsubmit="return confirm('Delete this listing?')">
                 <button type="submit" class="btn btn-danger btn-sm">Delete</button>
             </form>

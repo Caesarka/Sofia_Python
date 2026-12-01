@@ -1,6 +1,10 @@
 ﻿from datetime import datetime
 from pydantic import BaseModel, Field
-from typing import Optional
+from typing import Literal, Optional
+
+# Listing status values stored in the database ('inactive' = pending review).
+# See L3_Business_Logic/listing_status.py for the lifecycle rules.
+RealtyStatus = Literal['inactive', 'active', 'on_hold', 'sold', 'withdrawn']
 
 class Realty(BaseModel):
     
@@ -27,9 +31,11 @@ class RealtyPatch(BaseModel):
     city: Optional[str] = None
     address: Optional[str] = None
     image: Optional[str] = None
-    status: Optional[int] = None
+    # Was Optional[int], but the database stores 'active' / 'inactive'.
+    status: Optional[RealtyStatus] = None
     is_deleted: Optional[int] = None
-    published_at: Optional[str] = None
+    # The ORM column is DateTime, so it needs a datetime object (ISO strings are parsed).
+    published_at: Optional[datetime] = None
 
     #class Config:
     #    orm_mode = True

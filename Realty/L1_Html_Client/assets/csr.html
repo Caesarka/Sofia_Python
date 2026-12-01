@@ -83,6 +83,7 @@
         <h1>Welcome back</h1>
         <p class="muted">Log in to manage your listings.</p>
         <form class="form" action="/login" method="post">
+          <div id="login_error" class="alert" role="alert"></div>
           <div class="field">
             <label for="email">Email</label>
             <input type="email" id="email" name="email" placeholder="name@example.com" value="realtor@real">
@@ -136,6 +137,57 @@
           <button type="submit" id="register_submit" class="btn btn-primary btn-lg btn-block">Create account</button>
         </form>
         <p class="form-footer">Already registered? <a href="/csr/login">Log in</a></p>
+      </div>
+    </div>
+
+    <div id='page_admin' class='page'>
+      <div class="page-head">
+        <div>
+          <h1>Admin panel</h1>
+          <p class="muted">Review new listings before they go public and manage user accounts.</p>
+        </div>
+      </div>
+      <div id="admin_error" class="alert" role="alert" style="margin-bottom: 16px;"></div>
+      <nav class="tabs">
+        <button class="tab active" data-admin-tab="listings">Listings <span class="count" id="admin_pending_count">…</span></button>
+        <button class="tab" data-admin-tab="users">Users</button>
+      </nav>
+
+      <div id="admin_listings">
+        <div class="toolbar">
+          <div class="chips">
+            <button class="chip active" data-admin-status="pending">Pending review</button>
+            <button class="chip" data-admin-status="active">Active</button>
+            <button class="chip" data-admin-status="on_hold">On hold</button>
+            <button class="chip" data-admin-status="sold">Sold</button>
+            <button class="chip" data-admin-status="withdrawn">Withdrawn</button>
+            <button class="chip" data-admin-status="expired">Expired</button>
+            <button class="chip" data-admin-status="">All</button>
+          </div>
+          <span class="muted" id="admin_listings_total"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th></th><th>Listing</th><th>Price</th><th>Realtor</th><th>Status</th><th></th></tr></thead>
+            <tbody id="admin_listings_body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div id="admin_users" style="display:none;">
+        <div class="toolbar">
+          <form id="admin_user_search">
+            <input class="input" type="search" id="admin_user_query" placeholder="Search by name or email" style="min-width: 260px;">
+            <button class="btn btn-outline" type="submit">Search</button>
+          </form>
+          <span class="muted" id="admin_users_total"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Registered</th><th></th></tr></thead>
+            <tbody id="admin_users_body"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -200,6 +252,8 @@
           method: 'GET',
         });
         appState.isAuthenticated = resp.ok;
+        // Keep the profile: the navbar needs the role to show the Admin link.
+        appState.user = resp.ok ? await resp.json() : null;
       }
       return appState.isAuthenticated ?? false;
     }
@@ -218,6 +272,12 @@
       style: 'currency', currency: 'CAD', maximumFractionDigits: 0
     });
 
+    // Button texts for listing status actions (same as ACTION_LABELS in listing_status.py).
+    const ACTION_LABELS = {
+      publish: 'Publish', active: 'Back to active', on_hold: 'On hold',
+      sold: 'Mark sold', withdrawn: 'Withdraw', pending: 'Relist'
+    };
+
     // One card template for both the public list and "My listings".
     function listingCardHtml(item, actionsHtml = '') {
       const image = item.image || '/assets/default.jpg';
@@ -226,6 +286,9 @@
           <img src="${escapeHtml(image)}" alt="${escapeHtml(item.title)}"
                onerror="this.onerror=null;this.src='/assets/default.jpg'">
           <span class="listing-badge">${escapeHtml(item.city)}</span>
+          ${item.effective_status && item.effective_status !== 'active'
+            ? `<span class="listing-status status-${escapeHtml(item.effective_status)}">${escapeHtml(item.status_label)}</span>`
+            : ''}
         </div>
         <div class="listing-body" data-id="${item.id}">
           <div class="listing-price">${priceFormat.format(Number(item.price) || 0)}</div>
@@ -256,6 +319,9 @@
 
         document.querySelector('#pages > div#page_' + path)
           .style.display = 'block';
+        if (path === 'admin') {
+          loadAdmin();
+        }
         if (path === 'profile') {
           loadProfile();
         }
@@ -326,10 +392,19 @@
 
       realties.forEach(realty => {
         const card = document.createElement('article');
-        card.className = 'listing-card';
+        card.className = 'listing-card' + (realty.effective_status === 'sold' ? ' is-sold' : '');
+        // Status buttons come from the API (realty.actions), so the rules live in one place.
+        const statusButtons = (realty.actions || []).map(action => `
+            <button class="status-btn btn btn-outline btn-sm" data-id="${realty.id}" data-status="${action}">
+              ${ACTION_LABELS[action] || action}
+            </button>`).join('');
+        const expiry = realty.expires_at
+          ? `<div class="listing-expiry">Active until ${escapeHtml(realty.expires_at.slice(0, 10))}</div>` : '';
         card.innerHTML = listingCardHtml(realty, `
+          ${expiry}
           <div class="listing-actions">
             <button class="edit-btn btn btn-outline btn-sm" data-id="${realty.id}">Edit</button>
+            ${statusButtons}
             <button class="delete-btn btn btn-danger btn-sm" data-id="${realty.id}">Delete</button>
           </div>`);
         container.appendChild(card);
@@ -427,6 +502,7 @@
           <a href="/csr/about" class="nav-link">About</a>
           <a href="/" class="nav-link" data-nav>All versions</a>
           <span style="flex:1"></span>
+          ${appState.user?.role === 'admin' ? '<a href="/csr/admin" class="nav-link">Admin</a>' : ''}
           <a href="/csr/profile" id="nav_profile" class="nav-link">Profile</a>
           <a href="/csr/logout" class="nav-link">Log out</a>
         `;
@@ -445,6 +521,137 @@
         a.classList.toggle('active', a.pathname === window.location.pathname);
       });
     };
+
+    // ---------- Admin panel ----------
+
+    const adminState = { tab: 'listings', status: 'pending', query: '' };
+
+    function showAdminError(message) {
+      document.getElementById('admin_error').textContent = message || '';
+    }
+
+    async function adminFetch(url, options = {}) {
+      const response = await fetch(url, { credentials: 'include', ...options });
+      if (response.status === 401 || response.status === 403) {
+        throw new Error('The admin panel is available to administrators only. Log in with an admin account.');
+      }
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.message || 'Request failed');
+      }
+      return response.json();
+    }
+
+    async function loadAdmin() {
+      showAdminError('');
+      document.querySelectorAll('[data-admin-tab]').forEach(t =>
+        t.classList.toggle('active', t.dataset.adminTab === adminState.tab));
+      document.getElementById('admin_listings').style.display = adminState.tab === 'listings' ? '' : 'none';
+      document.getElementById('admin_users').style.display = adminState.tab === 'users' ? '' : 'none';
+      try {
+        const pending = await adminFetch('/api/admin/realties?status=pending');
+        document.getElementById('admin_pending_count').textContent = `${pending.length} pending`;
+        if (adminState.tab === 'listings') {
+          await loadAdminListings();
+        } else {
+          await loadAdminUsers();
+        }
+      } catch (e) {
+        showAdminError(e.message);
+      }
+    }
+
+    async function loadAdminListings() {
+      document.querySelectorAll('[data-admin-status]').forEach(c =>
+        c.classList.toggle('active', c.dataset.adminStatus === adminState.status));
+      const query = adminState.status ? `?status=${adminState.status}` : '';
+      const items = await adminFetch(`/api/admin/realties${query}`);
+      document.getElementById('admin_listings_total').textContent = `${items.length} shown`;
+      const body = document.getElementById('admin_listings_body');
+      body.innerHTML = items.length === 0
+        ? '<tr><td colspan="6" class="muted" style="text-align:center;padding:32px;">Nothing here.</td></tr>'
+        : items.map(item => {
+            const buttons = item.actions.map(a => `
+              <button class="btn ${a.action === 'publish' ? 'btn-primary' : 'btn-outline'} btn-sm"
+                      data-admin-action="${a.action}" data-id="${item.id}">${escapeHtml(a.label)}</button>`).join(' ');
+            const until = item.expires_at
+              ? `<div class="cell-sub">until ${escapeHtml(item.expires_at.slice(0, 10))}</div>` : '';
+            return `
+              <tr>
+                <td><img class="thumb" src="${escapeHtml(item.image || '/assets/default.jpg')}" alt=""
+                         onerror="this.onerror=null;this.src='/assets/default.jpg'"></td>
+                <td><div class="cell-main">${escapeHtml(item.title)}</div>
+                    <div class="cell-sub">${escapeHtml(item.address)}, ${escapeHtml(item.city)}</div></td>
+                <td>${priceFormat.format(Number(item.price) || 0)}</td>
+                <td><div>${escapeHtml(item.owner?.name ?? '—')}</div>
+                    <div class="cell-sub">${escapeHtml(item.owner?.email ?? '')}</div></td>
+                <td><span class="badge status-${escapeHtml(item.status)}">${escapeHtml(item.status_label)}</span>${until}</td>
+                <td class="actions">${buttons}</td>
+              </tr>`;
+          }).join('');
+    }
+
+    async function loadAdminUsers() {
+      const params = adminState.query ? `?q=${encodeURIComponent(adminState.query)}` : '';
+      const users = await adminFetch(`/api/admin/users${params}`);
+      document.getElementById('admin_users_total').textContent = `${users.length} users`;
+      const body = document.getElementById('admin_users_body');
+      body.innerHTML = users.length === 0
+        ? '<tr><td colspan="5" class="muted" style="text-align:center;padding:32px;">No users found.</td></tr>'
+        : users.map(user => {
+            const active = user.status === 'active';
+            const isMe = user.id === appState.user?.id;
+            const action = isMe
+              ? '<span class="cell-sub">You</span>'
+              : `<button class="btn ${active ? 'btn-danger' : 'btn-outline'} btn-sm"
+                         data-admin-action="${active ? 'block' : 'unblock'}" data-id="${user.id}"
+                         data-email="${escapeHtml(user.email)}">${active ? 'Block' : 'Unblock'}</button>`;
+            return `
+              <tr>
+                <td><div class="cell-main">${escapeHtml(user.name)}</div>
+                    <div class="cell-sub">${escapeHtml(user.email)}</div></td>
+                <td><span class="badge badge-muted">${escapeHtml(user.role)}</span></td>
+                <td><span class="badge ${active ? 'badge-success' : 'badge-danger'}">${active ? 'Active' : 'Blocked'}</span></td>
+                <td>${escapeHtml(String(user.reg_date ?? '').slice(0, 10))}</td>
+                <td class="actions">${action}</td>
+              </tr>`;
+          }).join('');
+    }
+
+    // One click handler for tabs, filters and row buttons (the rows are re-rendered often).
+    document.getElementById('page_admin').addEventListener('click', async event => {
+      const tab = event.target.closest('[data-admin-tab]');
+      const chip = event.target.closest('[data-admin-status]');
+      const actionBtn = event.target.closest('[data-admin-action]');
+
+      if (tab) {
+        adminState.tab = tab.dataset.adminTab;
+        return loadAdmin();
+      }
+      if (chip) {
+        adminState.status = chip.dataset.adminStatus;
+        return loadAdmin();
+      }
+      if (actionBtn) {
+        const { adminAction: action, id, email } = actionBtn.dataset;
+        if (action === 'block' && !confirm(`Block ${email}? They will not be able to log in.`)) return;
+        const target = (action === 'block' || action === 'unblock') ? 'users' : 'realties';
+        actionBtn.disabled = true;
+        try {
+          await adminFetch(`/api/admin/${target}/${id}/${action}`, { method: 'PATCH' });
+          await loadAdmin();
+        } catch (e) {
+          showAdminError(e.message);
+          actionBtn.disabled = false;
+        }
+      }
+    });
+
+    document.getElementById('admin_user_search').addEventListener('submit', event => {
+      event.preventDefault();
+      adminState.query = document.getElementById('admin_user_query').value.trim();
+      loadAdmin();
+    });
 
 
     document.addEventListener('DOMContentLoaded', (event) => {
@@ -479,7 +686,9 @@
         const email = document.getElementById('email').value;
         const password = document.getElementById('password').value;
         console.log('Login attempt', { email }); // never log the password
-        await fetch('/api/user/login', {
+        const errorBox = document.getElementById('login_error');
+        errorBox.textContent = '';
+        const response = await fetch('/api/user/login', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json'
@@ -488,7 +697,14 @@
           credentials: 'include'
         })
 
-        appState.isAuthenticated = true;
+        if (!response.ok) {
+          errorBox.textContent = response.status === 403
+            ? 'This account is blocked. Please contact the administrator.'
+            : 'Incorrect email or password. Please try again.';
+          return;
+        }
+
+        appState.isAuthenticated = null; // reload the profile (name, role) on the next render
         console.log('Login response received');
         navigateTo('/realties');
       });
@@ -503,6 +719,7 @@
         });
 
         appState.isAuthenticated = false;
+        appState.user = null;
         navigateTo('/login');
       });
 
@@ -517,7 +734,7 @@
           }
           data.forEach(item=>{
             const card = document.createElement('article');
-            card.className = 'listing-card';
+            card.className = 'listing-card' + (item.effective_status === 'sold' ? ' is-sold' : '');
             card.innerHTML = listingCardHtml(item);
             container.appendChild(card);
           });
@@ -619,6 +836,28 @@
     document.addEventListener('click', async (event) => {
       const editBtn = event.target.closest('.edit-btn');
       const deleteBtn = event.target.closest('.delete-btn');
+      const statusBtn = event.target.closest('.status-btn');
+
+      if (statusBtn) {
+        const { id, status } = statusBtn.dataset;
+        statusBtn.disabled = true;
+        try {
+          const response = await fetch(`/api/realty/${id}/status`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({ status })
+          });
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            alert(data.message || 'Could not change the status');
+          }
+        } catch(e) {
+          console.error('!! status change error', e);
+        }
+        loadRealties();
+        return;
+      }
 
       if (editBtn) {
         const id = editBtn.dataset.id;

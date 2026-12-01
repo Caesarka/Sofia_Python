@@ -111,6 +111,12 @@ class Login(Resource):
                 return make_response({"message": "Invalid credentials"}, 401)
             return redirect('/ssr/login?error=invalid')
 
+        if user.status != 'active':
+            # Blocked by an admin (or a deleted account): correct password, but no access.
+            if request.is_json:
+                return make_response({"message": "Account is blocked"}, 403)
+            return redirect('/ssr/login?error=blocked')
+
         if upgraded_hash:
             # Old unsalted SHA-256 hash: replace it now that we know the password.
             user_service.update_password_hash(user.id, upgraded_hash)

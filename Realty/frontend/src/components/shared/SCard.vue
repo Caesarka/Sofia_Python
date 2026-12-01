@@ -1,8 +1,11 @@
 <template>
-    <article class="listing-card" data-xx='myCardDiv'>
+    <article class="listing-card" :class="{ 'is-sold': status === 'sold' }" data-xx='myCardDiv'>
         <div class="listing-media">
             <img :src="image || defaultImage" :alt="title" @error="onImageError">
             <span v-if="city" class="listing-badge">{{ city }}</span>
+            <span v-if="status && status !== 'active'" class="listing-status" :class="`status-${status}`">
+                {{ statusLabel || status }}
+            </span>
         </div>
         <div class="listing-body">
             <div>
@@ -42,6 +45,15 @@ const props2 = defineProps({
         default: ""
     },
     image: {
+        type: String,
+        default: ""
+    },
+    // effective status from the API: active, on_hold, sold, ...
+    status: {
+        type: String,
+        default: "active"
+    },
+    statusLabel: {
         type: String,
         default: ""
     }
