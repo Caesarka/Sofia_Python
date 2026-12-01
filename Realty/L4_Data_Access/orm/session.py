@@ -5,7 +5,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.exc import SQLAlchemyError
 # from pathlib import Path
 
-#from flask import g
+from flask import g, has_request_context
 
 from ..models import Base
 
@@ -43,7 +43,16 @@ def get_session() -> Session:
         engine = create_engine(DATABASE_URL)
         session_factory = sessionmaker(bind=engine, class_=Session, expire_on_commit=False)
     db_session = session_factory()
+    # Inside a Flask request, remember the session so it is always closed when the
+    # request ends (see close_request_sessions), even if a handler forgets to close it.
+    if has_request_context():
+        g.setdefault("db_sessions", []).append(db_session)
     return db_session
+
+def close_request_sessions(exception=None) -> None:
+    """Flask teardown hook: return every DB connection used by the request to the pool."""
+    for db_session in g.pop("db_sessions", []):
+        db_session.close()
 
 def init_db_if_needed_v2() -> None:
     session = get_session()

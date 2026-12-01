@@ -29,8 +29,11 @@ class RealtyList(Resource):
 
         #else:
         #    realties = db_sql.get_all_realties()
-        realties = RealtyService(DBSession).get_all_active_realties()
-        return realties, 200
+        try:
+            realties = RealtyService(DBSession).get_all_active_realties()
+            return realties, 200
+        finally:
+            DBSession.close()  # return the DB connection to the pool
     
     @jwt_required()
     @role_required(['realtor', 'admin'])
@@ -70,6 +73,8 @@ class RealtyItem(Resource):
             return realty, 200
         except Exception:
             ns_realty.abort(404, f"Realty with id={realty_id} not found")
+        finally:
+            DBSession.close()
 
     @jwt_required()
     @role_required(['realtor', 'admin'])
