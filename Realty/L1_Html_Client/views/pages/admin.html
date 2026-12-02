@@ -57,8 +57,9 @@
                 </td>
                 <td class="actions">
                     {% for a in item.actions %}
-                    <form method="post" action="/ssr/admin/realty/{{ item.id }}/{{ a.action }}">
-                        <button type="submit" class="btn {{ 'btn-primary' if a.action == 'publish' else 'btn-outline' }} btn-sm">{{ a.label }}</button>
+                    <form method="post" action="/ssr/admin/realty/{{ item.id }}/{{ a.action }}"
+                          {% if a.action == 'delete' %}onsubmit="return confirm('Delete this listing? This cannot be undone.')"{% endif %}>
+                        <button type="submit" class="btn {{ {'publish': 'btn-primary', 'delete': 'btn-danger'}.get(a.action, 'btn-outline') }} btn-sm">{{ a.label }}</button>
                     </form>
                     {% endfor %}
                 </td>

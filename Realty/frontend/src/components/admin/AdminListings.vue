@@ -45,7 +45,7 @@
                 v-for="a in item.actions"
                 :key="a.action"
                 class="btn btn-sm"
-                :class="a.action === 'publish' ? 'btn-primary' : 'btn-outline'"
+                :class="{ publish: 'btn-primary', delete: 'btn-danger' }[a.action] || 'btn-outline'"
                 style="margin-left: 6px;"
                 :disabled="busyId === item.id"
                 @click="moderate(item, a)"
@@ -105,10 +105,14 @@ async function load() {
 }
 
 async function moderate(item, { action, label }) {
+  if (action === 'delete' && !confirm(`Delete "${item.title}"? This cannot be undone.`)) return
   busyId.value = item.id
   error.value = ''
   try {
-    const response = await fetch(`/api/admin/realties/${item.id}/${action}`, { method: 'PATCH', credentials: 'include' })
+    // Delete is the normal listing endpoint (admins are allowed); the rest is moderation.
+    const response = action === 'delete'
+      ? await fetch(`/api/realty/${item.id}`, { method: 'DELETE', credentials: 'include' })
+      : await fetch(`/api/admin/realties/${item.id}/${action}`, { method: 'PATCH', credentials: 'include' })
     if (!response.ok) throw new Error(`"${label}" failed for "${item.title}"`)
     await load()
     emit('changed')

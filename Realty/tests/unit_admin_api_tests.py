@@ -237,17 +237,59 @@ class AdminApiTests(unittest.TestCase):
         self.assertNotIn(realty_id, active_ids)
 
         self.assertEqual(self.set_status(realtor, realty_id, "on_hold").status_code, 409)
+        # Admin cannot bring it back by itself: the realtor relists first.
+        self.assertEqual(self.admin.patch(f"/api/admin/realties/{realty_id}/publish").status_code, 409)
         self.assertEqual(self.set_status(realtor, realty_id, "pending").status_code, 200)
         self.assertEqual(self.admin.patch(f"/api/admin/realties/{realty_id}/publish").status_code, 200)
         self.assertEqual(self.public(realty_id)["effective_status"], "active")  # new 90 days
 
-    def test_only_owner_or_admin_can_change_status(self):
+    def test_only_owner_changes_deal_status(self):
         _, realty_id = self.published_listing()
         _, other_email = self.create_user("realtor")
         other, _ = self.login(other_email)
         self.assertEqual(self.set_status(other, realty_id, "sold").status_code, 403)
-        self.assertEqual(self.admin.patch(f"/api/admin/realties/{realty_id}/on_hold").status_code, 200)
-        self.assertEqual(self.public(realty_id)["effective_status"], "on_hold")
+        # Admins moderate but never set deal statuses
+        self.assertEqual(self.set_status(self.admin, realty_id, "sold").status_code, 403)
+        self.assertEqual(self.admin.patch(f"/api/admin/realties/{realty_id}/sold").status_code, 400)
+        self.assertEqual(self.admin.patch(f"/api/admin/realties/{realty_id}/on_hold").status_code, 400)
+        self.assertEqual(self.public(realty_id)["effective_status"], "active")
+
+    def test_admin_actions_are_moderation_only(self):
+        realtor_id, _ = self.create_user("realtor")
+        pending_id = self.create_listing(realtor_id)
+        _, active_id = self.published_listing()
+        rows = {r["id"]: [a["action"] for a in r["actions"]]
+                for r in self.admin.get("/api/admin/realties").get_json()}
+        self.assertEqual(rows[pending_id], ["publish", "delete"])
+        self.assertEqual(rows[active_id], ["unpublish", "delete"])
+
+    def test_edit_and_delete_permissions(self):
+        realtor, realty_id = self.published_listing()
+        _, other_email = self.create_user("realtor")
+        other, _ = self.login(other_email)
+
+        # Only the owner edits
+        self.assertEqual(other.patch(f"/api/realty/{realty_id}", json={"title": "Hacked"}).status_code, 403)
+        self.assertEqual(self.admin.patch(f"/api/realty/{realty_id}", json={"title": "By admin"}).status_code, 403)
+        self.assertEqual(realtor.patch(f"/api/realty/{realty_id}", json={"title": "Renovated"}).status_code, 200)
+        self.assertEqual(self.public(realty_id)["title"], "Renovated")
+        # Status cannot be smuggled through the edit endpoint
+        self.assertEqual(realtor.patch(f"/api/realty/{realty_id}", json={"status": "sold"}).status_code, 403)
+        # SSR edit page: admin is sent away
+        self.assertTrue(self.admin.get(f"/ssr/realty/{realty_id}/edit").headers["Location"].endswith("/ssr/profile"))
+
+        # Delete: another realtor cannot, the admin can
+        self.assertEqual(other.delete(f"/api/realty/{realty_id}").status_code, 403)
+        self.assertIsNotNone(self.public(realty_id))
+        self.assertEqual(self.admin.delete(f"/api/realty/{realty_id}").status_code, 200)
+        self.assertIsNone(self.public(realty_id))
+
+    def test_owner_can_delete_and_admin_deletes_from_ssr_panel(self):
+        realtor, own_id = self.published_listing()
+        self.assertEqual(realtor.delete(f"/api/realty/{own_id}").status_code, 200)
+        _, other_id = self.published_listing()
+        self.assertEqual(self.admin.post(f"/ssr/admin/realty/{other_id}/delete").status_code, 302)
+        self.assertIsNone(self.public(other_id))
 
     def test_invalid_transitions_are_rejected(self):
         realtor_id, email = self.create_user("realtor")

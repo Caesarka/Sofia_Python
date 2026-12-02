@@ -15,6 +15,12 @@ Lifecycle:
     active / on_hold --> sold (final)
     pending / active / on_hold --> withdrawn
     withdrawn / expired --relist--> pending --admin publish--> active (new 90 days)
+
+Who does what:
+    realtor (owner) - edits the listing and makes every status change (TRANSITIONS)
+    admin           - moderates only: publishes pending listings, unpublishes
+                      published ones (-> withdrawn) and may delete any listing;
+                      an admin never edits a listing or sets on hold / sold
 """
 from datetime import datetime, timedelta, timezone
 
@@ -47,12 +53,17 @@ TRANSITIONS = {
     "expired": ("pending",),
 }
 
-# Only admins publish (moderation). Publishing restarts the 90-day period.
-ADMIN_PUBLISH_FROM = ("pending", "withdrawn", "expired")
+# Admin moderation. Only listings waiting for review can be published (the realtor
+# relists withdrawn / expired ones first); publishing starts a new 90-day period.
+ADMIN_PUBLISH_FROM = ("pending",)
+# Published listings an admin can take off the site (they become withdrawn).
+ADMIN_UNPUBLISH_FROM = PUBLIC_STATUSES
 
 # Button text for each action, shared by all front ends through the API.
 ACTION_LABELS = {
     "publish": "Publish",
+    "unpublish": "Unpublish",
+    "delete": "Delete",
     "active": "Back to active",
     "on_hold": "On hold",
     "sold": "Mark sold",
@@ -102,8 +113,26 @@ def owner_actions(effective: str) -> list[str]:
 
 
 def admin_actions(effective: str) -> list[str]:
-    actions = ["publish"] if effective in ADMIN_PUBLISH_FROM else []
-    return actions + owner_actions(effective)
+    """Moderation buttons only: no editing and no deal statuses for admins."""
+    actions = []
+    if effective in ADMIN_PUBLISH_FROM:
+        actions.append("publish")
+    if effective in ADMIN_UNPUBLISH_FROM:
+        actions.append("unpublish")
+    return actions + ["delete"]
+
+
+def is_owner(realty, user: dict | None) -> bool:
+    return bool(user) and realty.user_id == user.get("user_id")
+
+
+def can_edit(realty, user: dict | None) -> bool:
+    """Only the realtor who owns the listing edits it or changes its status."""
+    return is_owner(realty, user)
+
+
+def can_delete(realty, user: dict | None) -> bool:
+    return is_owner(realty, user) or (bool(user) and user.get("role") == "admin")
 
 
 def expires_at(status: str | None, published_at):

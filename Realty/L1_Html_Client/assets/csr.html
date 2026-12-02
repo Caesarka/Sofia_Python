@@ -572,7 +572,7 @@
         ? '<tr><td colspan="6" class="muted" style="text-align:center;padding:32px;">Nothing here.</td></tr>'
         : items.map(item => {
             const buttons = item.actions.map(a => `
-              <button class="btn ${a.action === 'publish' ? 'btn-primary' : 'btn-outline'} btn-sm"
+              <button class="btn ${{ publish: 'btn-primary', delete: 'btn-danger' }[a.action] || 'btn-outline'} btn-sm"
                       data-admin-action="${a.action}" data-id="${item.id}">${escapeHtml(a.label)}</button>`).join(' ');
             const until = item.expires_at
               ? `<div class="cell-sub">until ${escapeHtml(item.expires_at.slice(0, 10))}</div>` : '';
@@ -635,10 +635,15 @@
       if (actionBtn) {
         const { adminAction: action, id, email } = actionBtn.dataset;
         if (action === 'block' && !confirm(`Block ${email}? They will not be able to log in.`)) return;
+        if (action === 'delete' && !confirm('Delete this listing? This cannot be undone.')) return;
         const target = (action === 'block' || action === 'unblock') ? 'users' : 'realties';
         actionBtn.disabled = true;
         try {
-          await adminFetch(`/api/admin/${target}/${id}/${action}`, { method: 'PATCH' });
+          if (action === 'delete') {
+            await adminFetch(`/api/realty/${id}`, { method: 'DELETE' });
+          } else {
+            await adminFetch(`/api/admin/${target}/${id}/${action}`, { method: 'PATCH' });
+          }
           await loadAdmin();
         } catch (e) {
           showAdminError(e.message);

@@ -4,7 +4,7 @@ Used by both the REST API (L2_Api_Controllers/admin_controller.py) and the
 server-rendered admin page (app.py), so every front end sees the same data.
 """
 from L2_Api_Controllers.schemas.user_model import UserPublic
-from L3_Business_Logic.realty_service import RealtyService
+from L3_Business_Logic.realty_service import RealtyService, StatusChangeError
 from L3_Business_Logic import listing_status as ls
 import L4_Data_Access.db_sql as db_sql
 
@@ -60,11 +60,15 @@ class AdminService:
         RealtyService(self.DBSession).unpublish_realty(realty_id)
 
     def apply_action(self, realty_id: int, action: str, admin: dict) -> None:
-        """One entry point for every admin button: 'publish' or a status change."""
+        """Moderation buttons. Admins never edit listings or set deal statuses."""
         if action == "publish":
             self.publish_realty(realty_id)
+        elif action == "unpublish":
+            self.unpublish_realty(realty_id)
+        elif action == "delete":
+            RealtyService(self.DBSession).delete_realty_as(realty_id, admin)
         else:
-            RealtyService(self.DBSession).change_status(realty_id, action, admin)
+            raise StatusChangeError(f"Admins cannot '{action}' a listing")
 
     # ---- Users ----
 

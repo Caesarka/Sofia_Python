@@ -86,10 +86,16 @@ class RealtyItem(Resource):
         user_id = request.user["user_id"]
         #request.json["user_id"] = user_id
         realty = Realty.model_validate(request.json)
-        # todo: переделать под использование декоратора
+        # Owner check against the database, not against user_id sent in the body.
+        try:
+            RealtyService(DBSession).get_for_edit(realty_id, request.user)
+        except KeyError:
+            ns_realty.abort(404, f"Realty with id={realty_id} not found")
+        except PermissionError as e:
+            ns_realty.abort(403, str(e))
         if realty.user_id != user_id:
             ns_realty.abort(403, "You are not authorized to modify this realty listing.")
-            
+
         #try:
         RealtyService(DBSession).replace_realty(realty, realty_id)
         return {"message": "Updated"}, 200
@@ -104,40 +110,32 @@ class RealtyItem(Resource):
         DBSession = get_session()
         realty = RealtyPatch.model_validate(request.json)
         update_data = realty.model_dump(exclude_unset=True, exclude_none=True)
-        print(realty)
-        user_role = request.user.get("role")
-        print(user_role)
-        if "status" in update_data and user_role == 'realtor':
-            ns_realty.abort(403, "You are not authorized to change the publish status.")
+        # Only the owner edits a listing (admins moderate, they do not edit).
+        try:
+            RealtyService(DBSession).get_for_edit(realty_id, request.user)
+        except KeyError:
+            ns_realty.abort(404, f"Realty with id={realty_id} not found")
+        except PermissionError as e:
+            ns_realty.abort(403, str(e))
+        # Status changes go through /status (owner) and /api/admin (moderation).
+        if {"status", "published_at", "is_deleted"} & update_data.keys():
+            ns_realty.abort(403, "Use PATCH /api/realty/<id>/status to change the status.")
         RealtyService(DBSession).patch_realty(realty, realty_id)
+        return {"message": "Updated"}, 200
 
     @jwt_required()
     @role_required(['realtor', 'admin'])
     def delete(self, realty_id):
+        # The owner, or an admin as moderation. Before, the permission was calculated
+        # but not enforced, so any realtor could delete any listing.
+        DBSession = get_session()
         try:
-            DBSession = get_session()
-            realty = RealtyService(DBSession).get_realty(realty_id)
-        except Exception:
-            ns_realty.abort(404, f"Realty with id={realty_id} not found")
-        user = request.user
-        user_id = user["user_id"]
-        user_role = user["role"]
-        can_delete = (
-            user_role == "admin" or
-            (realty.user_id == user_id)# and realty.published_at is None)
-
-        )
-        if not can_delete:
-            print("You do not have permission for deleting this realty")
-
-        try:
-            is_deleted = RealtyService(DBSession).delete_realty(realty_id)
-            if is_deleted:
-                return {'message': f'Task {realty_id} deleted'}, 200
-            else:
-                return {'message': f'Task {realty_id} not found'}, 404
-        except Exception as e:
-            return {'message': str(e)}, 500
+            RealtyService(DBSession).delete_realty_as(realty_id, request.user)
+            return {'message': f'Realty {realty_id} deleted'}, 200
+        except KeyError:
+            return {'message': f'Realty {realty_id} not found'}, 404
+        except PermissionError as e:
+            return {'message': str(e)}, 403
 
 
 

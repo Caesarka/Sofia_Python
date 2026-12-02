@@ -54,21 +54,37 @@ class RealtyService:
     def unpublish_realty(self, realty_id: int) -> None:
         """Admin moderation: take a published listing off the site (becomes withdrawn)."""
         realty = decorate(self._get_existing(realty_id))
-        if realty.effective_status not in ls.PUBLIC_STATUSES:
+        if realty.effective_status not in ls.ADMIN_UNPUBLISH_FROM:
             raise StatusChangeError("Only published listings can be unpublished")
         db_sql.patch_realty_orm(self.DBSession, RealtyPatch(status='withdrawn'), realty_id)
 
     def change_status(self, realty_id: int, target: str, user: dict) -> None:
-        """Status change by the listing owner (realtor) or an admin, e.g. active -> on_hold."""
+        """Status change by the realtor who owns the listing, e.g. active -> on_hold.
+
+        Admins do not change deal statuses; they only publish / unpublish (moderation).
+        """
         realty = decorate(self._get_existing(realty_id))
-        is_admin = user.get("role") == "admin"
-        if not is_admin and realty.user_id != user.get("user_id"):
-            raise PermissionError("You can only change the status of your own listings")
+        if not ls.can_edit(realty, user):
+            raise PermissionError("Only the realtor who owns this listing can change its status")
         if target not in realty.actions:
             raise StatusChangeError(
                 f"Cannot change status from '{realty.effective_status}' to '{target}'"
             )
         db_sql.patch_realty_orm(self.DBSession, RealtyPatch(status=ls.stored_status(target)), realty_id)
+
+    def get_for_edit(self, realty_id: int, user: dict) -> RealtyORM:
+        """The listing, if this user may edit it (owner only); otherwise PermissionError."""
+        realty = decorate(self._get_existing(realty_id))
+        if not ls.can_edit(realty, user):
+            raise PermissionError("Only the realtor who owns this listing can edit it")
+        return realty
+
+    def delete_realty_as(self, realty_id: int, user: dict) -> None:
+        """Delete a listing: the owner or an admin (moderation)."""
+        realty = self._get_existing(realty_id)
+        if not ls.can_delete(realty, user):
+            raise PermissionError("You can only delete your own listings")
+        db_sql.delete_realty_orm(self.DBSession, realty_id)
 
     def get_all_realties_for_admin(self, status: str | None = None) -> list[RealtyORM]:
         """status is an effective status name (pending, active, ..., expired) or None for all."""

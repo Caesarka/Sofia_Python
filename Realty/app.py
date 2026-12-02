@@ -185,7 +185,7 @@ def ssr_admin_moderate(id, action):
 @app.route('/ssr/realty/<int:id>/status', methods=['POST'])
 @jwt_required()
 def ssr_change_realty_status(id):
-    """Realtor (owner) or admin changes a listing status from the profile page."""
+    """The realtor who owns the listing changes its status from the profile page."""
     if not request.user:
         return redirect('/ssr/login')
     DBSession = get_session()
@@ -254,11 +254,12 @@ def ssr_patch_realty(id):
     DBSession = get_session()
     try:
         realty_service = realty_controller.RealtyService(DBSession)
-        realty = realty_service.get_realty(id)
-
-        if request.user.get("role") == "realtor" and realty.user_id != request.user["user_id"]:
+        try:
+            # Only the owner edits; admins moderate but do not edit listings.
+            realty = realty_service.get_for_edit(id, request.user)
+        except (KeyError, PermissionError):
             return redirect('/ssr/profile')
-        
+
         if request.method == 'GET':
             return render_template('pages/edit_realty.html', realty=realty)
         
@@ -283,14 +284,13 @@ def ssr_delete_realty(id):
     
     DBSession = get_session()
     try:
-        realty_service = realty_controller.RealtyService(DBSession)
-        realty = realty_service.get_realty(id)
-
-        if request.user.get("role") == "realtor" and realty.user_id != request.user["user_id"]:
+        try:
+            # The owner, or an admin (moderation).
+            realty_controller.RealtyService(DBSession).delete_realty_as(id, request.user)
+        except (KeyError, PermissionError):
             return redirect('/ssr/profile')
-        
-        realty_service.delete_realty(id)
-        return redirect('/ssr/profile')
+        # Back to where the button was pressed (profile, listings or the admin panel).
+        return redirect(request.referrer or '/ssr/profile')
     finally:
         DBSession.close()
 

@@ -13,7 +13,9 @@
         <div class="listing-title">{{ realty.title }}</div>
         <div class="listing-meta">{{ realty.address }}, {{ realty.city }}</div>
 
-        {% if request.user and (request.user.role == "admin" or (request.user.role == "realtor" and request.user.user_id == realty.user_id)) %}
+        {% set is_owner = request.user and request.user.user_id == realty.user_id %}
+        {% if is_owner %}
+        {# The realtor who owns the listing: edit, status changes, delete #}
         {% if realty.expires_at %}
         <div class="listing-expiry">Active until {{ realty.expires_at.strftime('%Y-%m-%d') }}</div>
         {% endif %}
@@ -26,6 +28,13 @@
             </form>
             {% endfor %}
             <form action="/ssr/realty/{{ realty.id }}/delete" method="post" onsubmit="return confirm('Delete this listing?')">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+        </div>
+        {% elif request.user and request.user.role == "admin" %}
+        {# Admins moderate: they may remove a listing, but not edit it or change its status #}
+        <div class="listing-actions">
+            <form action="/ssr/realty/{{ realty.id }}/delete" method="post" onsubmit="return confirm('Delete this listing? This cannot be undone.')">
                 <button type="submit" class="btn btn-danger btn-sm">Delete</button>
             </form>
         </div>

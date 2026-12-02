@@ -25,11 +25,12 @@ class AdminRealtyList(Resource):
             DBSession.close()
 
 
-ADMIN_REALTY_ACTIONS = ("publish", "unpublish", "active", "on_hold", "sold", "withdrawn", "pending")
+# Moderation only. Deleting uses DELETE /api/realty/<id> (allowed for admins too).
+ADMIN_REALTY_ACTIONS = ("publish", "unpublish")
 
 
 @ns_admin.route("/realties/<int:realty_id>/<string:action>")
-@ns_admin.doc(params={"action": "publish, unpublish, or a target status: active, on_hold, sold, withdrawn, pending (relist)"})
+@ns_admin.doc(params={"action": "publish (pending -> active) or unpublish (published -> withdrawn)"})
 class AdminRealtyAction(Resource):
     @jwt_required()
     @role_required(['admin'])
@@ -38,11 +39,7 @@ class AdminRealtyAction(Resource):
             return {"message": f"Unknown action '{action}'"}, 400
         DBSession = get_session()
         try:
-            service = AdminService(DBSession)
-            if action == "unpublish":
-                service.unpublish_realty(realty_id)
-            else:
-                service.apply_action(realty_id, action, request.user)
+            AdminService(DBSession).apply_action(realty_id, action, request.user)
             return {"message": "OK"}, 200
         except KeyError:
             return {"message": f"Realty with id={realty_id} not found"}, 404
